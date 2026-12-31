@@ -28,6 +28,7 @@ export default function OurClub() {
             <p>The Rotary Club of Lipa Prime is a community of members committed to serving others, strengthening local connections, and supporting projects that make a meaningful difference in Lipa City.</p>
             <p>Through regular meetings, service activities, and partnerships, our club creates opportunities for people to lead, volunteer, and build friendships rooted in shared purpose.</p>
             <p>We are part of Rotary District 3820, together with clubs across Laguna, Batangas, Quezon, Marinduque, Oriental Mindoro, and Bicol.</p>
+            <p>We also sponsor the Rotaract Club of UB Lipa Prime at the University of Batangas Lipa Campus, where young adults lead their own service projects.</p>
           </div>
         </div>
         <ul className="mt-14 grid gap-8 md:grid-cols-3 lg:mt-18">
