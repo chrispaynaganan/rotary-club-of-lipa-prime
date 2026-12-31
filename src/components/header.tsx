@@ -4,12 +4,12 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useRef } from "react";
-import { club, nav } from "@/data/club";
+import type { Content } from "@/content/defaults";
 import { buttonClass } from "./ui";
 
-function Logo({ onClick }: { onClick?: () => void }) {
+function Logo({ name, onClick }: { name: string; onClick?: () => void }) {
   return (
-    <Link href="/" onClick={onClick} aria-label={`${club.name} home`} className="flex min-h-11 shrink-0 items-center">
+    <Link href="/" onClick={onClick} aria-label={`${name} home`} className="flex min-h-11 shrink-0 items-center">
       <Image src="/logo.png" alt="" width={947} height={305} preload className="h-8 w-auto" />
     </Link>
   );
@@ -25,20 +25,20 @@ function IconButton({ label, d, onClick }: { label: string; d: string; onClick: 
   );
 }
 
-export function Header() {
+export function Header({ name, menu }: { name: string; menu: Content["menus"]["main"] }) {
   const pathname = usePathname();
   const drawer = useRef<HTMLDialogElement>(null);
   const close = () => drawer.current?.close();
-  const current = (href: string) => (pathname === href ? "page" : undefined);
+  const current = (href: string) => (pathname === href || pathname.startsWith(`${href}/`) ? "page" : undefined);
 
   return (
     <header className="pointer-events-none sticky top-0 z-40 mx-auto w-full max-w-378 px-3 pt-3 md:px-10 lg:pt-6 xl:px-15 short:static">
       <div className="glass squircle pointer-events-auto flex h-14 items-center justify-between gap-4 rounded-bar bg-white/80 pr-3 pl-4 shadow-lg shadow-navy/8 backdrop-blur-xl lg:pl-6">
-        <Logo />
+        <Logo name={name} />
 
         <nav aria-label="Main" className="hidden lg:block">
           <ul className="flex">
-            {nav.map((item) => (
+            {menu.map((item) => (
               <li key={item.href} className="group">
                 <Link
                   href={item.href}
@@ -73,12 +73,12 @@ export function Header() {
       >
         <div className="flex min-h-full flex-col px-7 pt-6 pb-7">
           <div className="flex h-14 items-center justify-between pr-3">
-            <Logo onClick={close} />
+            <Logo name={name} onClick={close} />
             <IconButton label="Close menu" d="m5.5 5.5 13 13m0-13-13 13" onClick={close} />
           </div>
           <nav aria-label="Main menu" className="mt-4">
             <ul>
-              {nav.map((item) => (
+              {menu.map((item) => (
                 <li key={item.href} className="border-t border-hairline">
                   <Link href={item.href} onClick={close} aria-current={current(item.href)} className="flex min-h-14 items-center font-sans text-xl font-medium tracking-tight aria-[current=page]:text-gold-ink">
                     {item.label}

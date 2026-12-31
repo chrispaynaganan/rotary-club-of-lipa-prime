@@ -1,7 +1,6 @@
 "use client";
 
 import { useId, useState, type FormEvent } from "react";
-import { club } from "@/data/club";
 import { buttonClass } from "./ui";
 
 export type Field = { name: string; label: string; type?: "text" | "email" | "number" | "textarea" | "select"; options?: { id: string; label: string }[]; value?: string; optional?: boolean; autoComplete?: string };
@@ -12,7 +11,7 @@ const control = "squircle block min-h-11 w-full rounded-xl border border-black b
  * Writes the visitor's answers into an email to the club and opens it in their own email app.
  * The site stores nothing. To collect answers another way, replace the body of `submit`.
  */
-export function EmailForm({ subject, fields, button, inline }: { subject: string; fields: Field[]; button: string; inline?: boolean }) {
+export function EmailForm({ to, subject, fields, button, inline }: { to: string; subject: string; fields: Field[]; button: string; inline?: boolean }) {
   const id = useId();
   const [sent, setSent] = useState(false);
 
@@ -20,7 +19,7 @@ export function EmailForm({ subject, fields, button, inline }: { subject: string
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const lines = fields.map((field) => `${field.label}: ${data.get(field.name) || "-"}`);
-    window.location.href = `mailto:${club.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(lines.join("\r\n"))}`;
+    window.location.href = `mailto:${to}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(lines.join("\r\n"))}`;
     setSent(true);
   }
 
@@ -60,8 +59,8 @@ export function EmailForm({ subject, fields, button, inline }: { subject: string
         {sent ? (
           <>
             Your email app should now be open with the message ready. Press send there to finish. If nothing opened, write to{" "}
-            <a href={`mailto:${club.email}`} className="text-black underline underline-offset-2">
-              {club.email}
+            <a href={`mailto:${to}`} className="text-black underline underline-offset-2">
+              {to}
             </a>
             .
           </>

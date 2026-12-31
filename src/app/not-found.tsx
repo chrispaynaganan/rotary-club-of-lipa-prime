@@ -1,13 +1,10 @@
-import { PageHero } from "@/components/page-hero";
-import { ButtonLink } from "@/components/ui";
+import { SiteShell } from "@/components/site-shell";
+import NotFound from "./(site)/not-found";
 
-export default function NotFound() {
+export default function RootNotFound() {
   return (
-    <PageHero title="We couldn’t find that page" intro="The link may be old, or the address may have a typo.">
-      <ButtonLink href="/">Go to the homepage</ButtonLink>
-      <ButtonLink variant="line" href="/contact">
-        Contact the club
-      </ButtonLink>
-    </PageHero>
+    <SiteShell>
+      <NotFound />
+    </SiteShell>
   );
 }

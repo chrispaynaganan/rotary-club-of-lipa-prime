@@ -1,24 +1,18 @@
+import { getContent } from "@/server/content";
 import { EmailForm } from "./email-form";
 import { SmartLink, wrap } from "./ui";
 
-const links = [
-  { title: "Visit a Meeting", href: "/events#visit", text: "Attend an upcoming club meeting and meet our members." },
-  { title: "Contact the Club", href: "/contact", text: "Send a question about membership, events, or club activities." },
-  { title: "Start a Conversation", href: "/contact?about=project", text: "Connect with us for service projects or community initiatives." },
-];
-
 /** Closes every page, above the footer. */
-export function ContactStrip() {
+export async function ContactStrip() {
+  const { contact, settings } = await getContent();
   return (
     <section className="border-t border-hairline py-12 lg:py-10">
       <div className={`${wrap} grid gap-14 lg:grid-cols-2 lg:gap-24`}>
         <div>
-          <h2 className="font-sans text-xl font-medium tracking-tight">Have a question or want to follow our club’s work?</h2>
-          <p className="mt-3 max-w-125 text-sm leading-normal">
-            Reach out to the Rotary Club of Lipa Prime for meeting inquiries, membership questions, volunteer interest, or partnership opportunities.
-          </p>
+          <h2 className="font-sans text-xl font-medium tracking-tight">{contact.stripTitle}</h2>
+          <p className="mt-3 max-w-125 text-sm leading-normal">{contact.stripText}</p>
           <ul className="mt-7 grid gap-6 sm:grid-cols-3">
-            {links.map((link) => (
+            {contact.stripLinks.map((link) => (
               <li key={link.title}>
                 <SmartLink href={link.href} className="group block">
                   <span className="flex items-center gap-2 font-sans text-sm font-medium">
@@ -34,10 +28,11 @@ export function ContactStrip() {
           </ul>
         </div>
         <div>
-          <h2 className="font-sans text-base font-medium">Get club updates in your inbox.</h2>
-          <p className="mt-2.5 mb-5 max-w-110 text-sm leading-normal">Subscribe for upcoming meetings, service projects, club announcements, and opportunities to get involved.</p>
+          <h2 className="font-sans text-base font-medium">{contact.subscribeTitle}</h2>
+          <p className="mt-2.5 mb-5 max-w-110 text-sm leading-normal">{contact.subscribeText}</p>
           <EmailForm
             inline
+            to={settings.email}
             subject="Please add me to club updates"
             button="Subscribe to updates"
             fields={[

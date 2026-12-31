@@ -1,5 +1,6 @@
 import Image from "next/image";
-import { club, external, footerColumns, socials } from "@/data/club";
+import { getContent } from "@/server/content";
+import { scheduleText } from "@/lib/dates";
 import { SmartLink, wrap } from "./ui";
 
 const icons = {
@@ -13,22 +14,23 @@ const legal = [
   { label: "Privacy Policy", href: "/privacy" },
   { label: "Terms of Use", href: "/terms" },
   { label: "Accessibility", href: "/accessibility" },
-  { label: "Rotary International", href: external.rotary },
+  { label: "Rotary International", href: "https://www.rotary.org" },
 ];
 
-export function Footer() {
-  const linked = socials.filter((s) => s.url);
+export async function Footer() {
+  const { settings: club, menus } = await getContent();
+  const linked = Object.entries(club.socials).flatMap(([name, url]) => (url ? [{ name: name as keyof typeof icons, url }] : []));
   return (
     <footer className="on-dark bg-navy text-white/75">
       <div className={`${wrap} pt-10 pb-7`}>
         <div className="grid gap-10 lg:grid-cols-[13rem_1fr] xl:grid-cols-[13rem_1fr_24rem]">
           <div>
             <Image src="/logo-reversed.png" alt={`${club.name}. Create Lasting Impact`} width={811} height={169} className="h-8 w-auto" />
-            <p className="mt-5 max-w-md text-sm leading-snug text-white/85">Serving our community through fellowship, leadership, and hands-on service.</p>
+            <p className="mt-5 max-w-md text-sm leading-snug text-white/85">{club.footerText}</p>
           </div>
 
           <nav aria-label="Footer" className="grid grid-cols-2 gap-x-6 gap-y-9 md:grid-cols-4">
-            {footerColumns.map((column) => (
+            {menus.footer.map((column) => (
               <div key={column.title}>
                 <h2 className="font-sans text-sm font-semibold text-gold">{column.title}</h2>
                 <ul className="mt-3">
@@ -50,7 +52,7 @@ export function Footer() {
               <ul className="mt-4 flex gap-2">
                 {linked.map((social) => (
                   <li key={social.name}>
-                    <a href={social.url!} aria-label={`${social.name} page`} className="squircle grid size-11 place-items-center rounded-lg border border-white/30 text-white transition-colors hover:bg-white/10 lg:size-8">
+                    <a href={social.url} aria-label={`${social.name} page`} className="squircle grid size-11 place-items-center rounded-lg border border-white/30 text-white transition-colors hover:bg-white/10 lg:size-8">
                       <svg aria-hidden viewBox={icons[social.name].box} fill="currentColor" fillRule="evenodd" className="w-3.5">
                         <path d={icons[social.name].d} />
                       </svg>
@@ -62,7 +64,7 @@ export function Footer() {
             <address className="mt-4 space-y-1.5 text-sm not-italic">
               <p>{club.name}</p>
               <p>Meeting Venue: {club.meeting.venue}</p>
-              <p>Meeting Schedule: {club.meeting.schedule}</p>
+              <p>Meeting Schedule: {scheduleText(club.meeting)}</p>
               <p>
                 Email address:{" "}
                 <a href={`mailto:${club.email}`} className="py-1.5 underline decoration-white/40 underline-offset-4 transition-colors hover:text-white">
@@ -73,7 +75,7 @@ export function Footer() {
           </div>
         </div>
 
-        {club.isPreview && <p className="mt-10 text-xs text-white/75 italic">Preview for club review. Items marked “to be confirmed” are waiting for the club’s details.</p>}
+        {club.showPreviewNote && <p className="mt-10 text-xs text-white/75 italic">Preview for club review. Items marked “to be confirmed” are waiting for the club’s details.</p>}
         <div className="mt-6 flex flex-col gap-4 text-xs md:flex-row md:justify-between">
           <p>
             © {new Date().getFullYear()} {club.name}. All rights reserved.

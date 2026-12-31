@@ -16,7 +16,7 @@ export function buttonClass(variant: keyof typeof styles = "gold") {
 
 /** Next.js link for pages, plain anchor for other sites and email. */
 export function SmartLink({ href, ...props }: ComponentProps<"a"> & { href: string }) {
-  return /^(https?:|mailto:)/.test(href) ? <a href={href} {...props} /> : <Link href={href} {...props} />;
+  return /^(https?:|mailto:|tel:)/.test(href) ? <a href={href} {...props} /> : <Link href={href} {...props} />;
 }
 
 export function ButtonLink({ variant, href, children }: { variant?: keyof typeof styles; href: string; children: ReactNode }) {
@@ -81,5 +81,31 @@ export function Rows({ items, navy, narrow }: { items: { title: string; text: Re
         </li>
       ))}
     </ul>
+  );
+}
+
+/** Text from the editor: a blank line starts a new paragraph. */
+export function Paragraphs({ text, className = "space-y-6 text-lg leading-relaxed" }: { text: string; className?: string }) {
+  return (
+    <div className={className}>
+      {text
+        .split(/\n\s*\n/)
+        .filter((part) => part.trim())
+        .map((part, i) => (
+          <p key={i} className="whitespace-pre-line">
+            {part.trim()}
+          </p>
+        ))}
+    </div>
+  );
+}
+
+/** Two columns: a heading side and a wider content side. */
+export function Split({ left, children }: { left: ReactNode; children: ReactNode }) {
+  return (
+    <div className="grid gap-12 lg:grid-cols-[32fr_35fr] lg:gap-15">
+      <div className="flex flex-col items-start gap-7">{left}</div>
+      <div className="min-w-0">{children}</div>
+    </div>
   );
 }

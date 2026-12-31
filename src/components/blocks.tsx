@@ -1,32 +1,38 @@
 import Image from "next/image";
-import { club } from "@/data/club";
-import type { Project } from "@/data/content";
-import { news } from "@/data/content";
-import { ItemTitle, Rows, SmartLink } from "./ui";
+import Link from "next/link";
+import type { NewsItem, Project } from "@/content/defaults";
+import { longDate, scheduleText } from "@/lib/dates";
+import { getContent } from "@/server/content";
+import { ItemTitle, Rows } from "./ui";
 
 export function ProjectItem({ project, className = "", sizes }: { project: Project; className?: string; sizes: string }) {
   return (
-    <article id={project.id} className={className}>
-      <div className="relative aspect-4/3 lg:aspect-auto lg:h-125">
-        <Image src={project.photo.src} alt={project.photo.alt} fill sizes={sizes} className="object-cover" />
-      </div>
-      <p className="squircle mt-4.5 mb-4 inline-block rounded-lg bg-gold/15 px-2.5 py-1 font-sans text-xs text-gold-ink">{project.area ?? "Area of focus to be confirmed"}</p>
-      <ItemTitle>{project.title}</ItemTitle>
-      <p className="mt-2 max-w-110 text-sm leading-normal text-slate">{project.text}</p>
-      <p className="mt-2 text-sm text-slate italic">{project.date ?? "Date to be confirmed"}</p>
+    <article id={project.slug} className={className}>
+      <Link href={`/service/${project.slug}`} className="group block">
+        {project.photo.src && (
+          <div className="relative aspect-4/3 overflow-hidden lg:aspect-auto lg:h-125">
+            <Image src={project.photo.src} alt={project.photo.alt} fill sizes={sizes} style={{ objectPosition: `50% ${project.photo.focus}%` }} className="object-cover" />
+          </div>
+        )}
+        <p className="squircle mt-4.5 mb-4 inline-block rounded-lg bg-gold/15 px-2.5 py-1 font-sans text-xs text-gold-ink">{project.area || "Area of focus to be confirmed"}</p>
+        <h3 className="font-sans text-xl font-medium tracking-tight decoration-1 underline-offset-4 group-hover:underline">{project.title}</h3>
+        <p className="mt-2 max-w-110 text-sm leading-normal text-slate">{project.summary}</p>
+        <p className="mt-2 text-sm text-slate italic">{longDate(project.date) || "Date to be confirmed"}</p>
+      </Link>
     </article>
   );
 }
 
-export function MeetingDetails() {
-  const { schedule, day, venue, address } = club.meeting;
-  const place = address ? `${address}, ${club.city}` : `${club.city}, ${club.province}`;
+export async function MeetingDetails() {
+  const { city, province, meeting } = (await getContent()).settings;
+  const { weekday, venue, address, guests } = meeting;
+  const place = address ? `${address}, ${city}` : `${city}, ${province}`;
   return (
     <Rows
       navy
       narrow
       items={[
-        { title: "Regular meeting", text: day ? `${day}, ${schedule}` : `${schedule}. Ask us for the exact date before you come.` },
+        { title: "Regular meeting", text: weekday ? scheduleText(meeting) : `${scheduleText(meeting)}. Ask us for the exact date before you come.` },
         { title: "Venue", text: venue },
         {
           title: "Location",
@@ -38,22 +44,37 @@ export function MeetingDetails() {
             place
           ),
         },
-        { title: "Guests", text: "First-time guests are welcome. An RSVP helps us prepare your seat and meeting details." },
+        { title: "Guests", text: guests },
       ]}
     />
   );
 }
 
-export function NewsList() {
+export const newestFirst = (items: NewsItem[]) => [...items].sort((a, b) => b.date.localeCompare(a.date));
+
+export function NewsList({ items }: { items: NewsItem[] }) {
   return (
     <ul className="border-b border-hairline">
-      {news.map((item) => (
-        <li key={item.title} className="border-t border-hairline">
-          <SmartLink href={item.href} className="group grid items-baseline gap-x-8 gap-y-2 py-7 md:grid-cols-[13rem_1fr_auto]">
+      {items.map((item) => (
+        <li key={item.slug} className="border-t border-hairline">
+          <Link href={`/news/${item.slug}`} className="group grid items-baseline gap-x-8 gap-y-2 py-7 md:grid-cols-[13rem_1fr_auto]">
             <span className="text-sm text-slate italic">{item.category}</span>
             <span className="font-sans text-xl font-medium tracking-tight decoration-1 underline-offset-4 group-hover:underline">{item.title}</span>
-            <span className="text-sm text-slate">{item.date}</span>
-          </SmartLink>
+            <span className="text-sm text-slate">{longDate(item.date)}</span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function Values({ items }: { items: { title: string; text: string }[] }) {
+  return (
+    <ul className="grid gap-8 md:grid-cols-3">
+      {items.map((item) => (
+        <li key={item.title} className="border-t border-hairline pt-6">
+          <ItemTitle>{item.title}</ItemTitle>
+          <p className="mt-2 max-w-90 text-sm leading-normal text-slate">{item.text}</p>
         </li>
       ))}
     </ul>
