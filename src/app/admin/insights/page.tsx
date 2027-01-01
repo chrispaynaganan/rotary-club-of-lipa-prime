@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { VisitorBars } from "@/components/admin/bars";
-import { AdminShell } from "@/components/admin/shell";
+import { AdminShell, Panel } from "@/components/admin/shell";
 import { requireArea } from "@/server/auth";
 import { getInsights, MIN_ANSWERS, ranges, type Count } from "@/server/insights";
 
@@ -16,9 +16,9 @@ function change(now: number, before: number) {
 function Ranking({ title, items, unit, empty = "Nothing to show yet.", detail }: { title: string; items: Count[]; unit: string; empty?: string; detail?: (item: Count, i: number) => string }) {
   const most = Math.max(...items.map((item) => item.n), 1);
   return (
-    <section>
+    <section className="squircle min-w-0 rounded-2xl bg-white p-5 shadow-sm shadow-navy/5">
       <div className="flex items-baseline justify-between gap-4 pb-3">
-        <h3 className="font-sans text-lg font-medium tracking-tight">{title}</h3>
+        <h3 className="text-base font-semibold tracking-tight">{title}</h3>
         {items.length > 0 && <span className="text-sm text-slate">{unit}</span>}
       </div>
       <ul className="border-b border-hairline">
@@ -56,15 +56,20 @@ export default async function Insights({ searchParams }: { searchParams: Promise
     <AdminShell user={user} title="Insights" intro="Who visits the website and what they read. People who manage the site aren’t counted.">
       <nav aria-label="Time period" className="mb-8 flex flex-wrap gap-2.5">
         {ranges.map((item) => (
-          <Link key={item.key} href={`/admin/insights?days=${item.key}`} aria-current={item === range ? "true" : undefined} className="squircle flex min-h-11 items-center rounded-xl border border-black/25 px-4 font-sans text-sm hover:border-black aria-[current]:border-black aria-[current]:bg-black aria-[current]:text-white">
+          <Link
+            key={item.key}
+            href={`/admin/insights?days=${item.key}`}
+            aria-current={item === range ? "true" : undefined}
+            className="squircle flex min-h-11 items-center rounded-xl border border-transparent bg-white px-4 font-sans text-sm hover:border-black aria-[current]:border-black aria-[current]:bg-black aria-[current]:text-white"
+          >
             {item.name}
           </Link>
         ))}
       </nav>
 
-      <dl className="grid gap-x-8 gap-y-6 border-y border-hairline py-6 sm:grid-cols-2 xl:grid-cols-4">
+      <dl className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {totals.map((item) => (
-          <div key={item.name}>
+          <div key={item.name} className="squircle rounded-2xl bg-white p-5 shadow-sm shadow-navy/5">
             <dt className="text-sm text-slate">{item.name}</dt>
             <dd className="mt-1 font-sans text-3xl font-semibold tracking-tight">{item.value}</dd>
             <dd className="mt-1 text-sm text-slate">{item.note}</dd>
@@ -72,19 +77,18 @@ export default async function Insights({ searchParams }: { searchParams: Promise
         ))}
       </dl>
 
-      <section className="mt-12">
-        <h2 className="mb-1 font-sans text-xl font-medium tracking-tight">Visitors per {data.unit}</h2>
+      <Panel className="mt-4" title={`Visitors per ${data.unit}`}>
         <VisitorBars key={range.key} bars={data.bars} />
-      </section>
+      </Panel>
 
-      <h2 className="mt-14 mb-6 font-sans text-2xl font-semibold tracking-tight">What they read and how they found you</h2>
-      <div className="grid gap-x-12 gap-y-10 lg:grid-cols-2">
+      <h2 className="mt-10 mb-4 text-xl font-semibold tracking-tight">What they read and how they found you</h2>
+      <div className="grid gap-4 lg:grid-cols-2">
         <Ranking title="Pages" unit="Page views" items={data.pages} detail={(_, i) => (data.pages[i].seconds ? `, ${spent(data.pages[i].seconds)} on average` : "")} />
         <Ranking title="Where they came from" unit="Visitors" items={data.sources} />
       </div>
 
-      <h2 className="mt-14 mb-6 font-sans text-2xl font-semibold tracking-tight">Who visits</h2>
-      <div className="grid gap-x-12 gap-y-10 lg:grid-cols-2 xl:grid-cols-3">
+      <h2 className="mt-10 mb-4 text-xl font-semibold tracking-tight">Who visits</h2>
+      <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
         <Ranking title="Country" unit="Visitors" items={data.countries} />
         <Ranking title="City" unit="Visitors" items={data.cities} />
         <Ranking title="Language" unit="Visitors" items={data.languages} />
@@ -93,17 +97,20 @@ export default async function Insights({ searchParams }: { searchParams: Promise
         <Ranking title="Operating system" unit="Visitors" items={data.systems} />
       </div>
 
-      <h2 className="mt-14 mb-2 font-sans text-2xl font-semibold tracking-tight">Who your members are</h2>
-      <p className="mb-6 max-w-prose leading-normal text-slate">From details members choose to share in the member area. A list appears once {MIN_ANSWERS} or more members have answered.</p>
-      <div className="grid gap-x-12 gap-y-10 lg:grid-cols-2">
+      <h2 className="mt-10 mb-1 text-xl font-semibold tracking-tight">Who your members are</h2>
+      <p className="mb-4 max-w-prose text-sm text-slate">From details members choose to share in the member area. A list appears once {MIN_ANSWERS} or more members have answered.</p>
+      <div className="grid gap-4 lg:grid-cols-2">
         {members.groups.map((group) => (
           <Ranking key={group.title} title={group.title} unit="Members" items={group.list} empty={`${group.answered} of ${MIN_ANSWERS} answers so far.`} />
         ))}
       </div>
 
-      <div className="mt-14 border-t border-hairline pt-6 text-sm leading-normal text-slate">
+      <div className="mt-10 text-sm leading-normal text-slate">
         <h2 className="font-sans font-medium text-black">How to read these numbers</h2>
-        <p className="mt-2 max-w-prose">A visitor is counted once per day, so someone who comes back on another day counts again. Cities are estimates from the internet connection and can be off. The site doesn’t collect the age or gender of anonymous visitors, because it has no honest way to know them. Visit records are deleted after 13 months.</p>
+        <p className="mt-2 max-w-prose">
+          A visitor is counted once per day, so someone who comes back on another day counts again. Cities are estimates from the internet connection and can be off. The site doesn’t collect the age or gender of
+          anonymous visitors, because it has no honest way to know them. Visit records are deleted after 13 months.
+        </p>
       </div>
     </AdminShell>
   );

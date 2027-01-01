@@ -7,6 +7,7 @@ import { emptyOf, shapes, type Json } from "@/content/fit";
 import { months, weekdays } from "@/lib/dates";
 import { saveDoc, type Result } from "@/server/actions";
 import { control, Labeled, Message } from "../action-form";
+import { uploadPhoto } from "../editor/kit";
 import { buttonClass } from "../ui";
 
 /** Names shown in the editor. Anything missing is written from its key, so "moreTitle" becomes "More title". */
@@ -57,21 +58,7 @@ const hints: Record<string, string> = {
 const long = ["text", "intro", "body", "message", "description", "summary", "headline", "guests", "highlightsNote", "footerText", "stripText", "subscribeText", "joinText", "helps"];
 const nameOf = (key: string) => names[key] ?? key.replace(/([a-z])([A-Z])/g, (_, end, start) => `${end} ${start.toLowerCase()}`).replace(/^./, (letter) => letter.toUpperCase());
 
-const Locked = createContext(false);
-
-/** Shrinks a photo in the browser, which also removes its location data. */
-async function shrink(file: File) {
-  const picture = await createImageBitmap(file);
-  const scale = Math.min(1, 2200 / Math.max(picture.width, picture.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(picture.width * scale);
-  canvas.height = Math.round(picture.height * scale);
-  const context = canvas.getContext("2d")!;
-  context.fillStyle = "white";
-  context.fillRect(0, 0, canvas.width, canvas.height);
-  context.drawImage(picture, 0, 0, canvas.width, canvas.height);
-  return new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("empty"))), "image/jpeg", 0.84));
-}
+export const Locked = createContext(false);
 
 type PhotoValue = { src: string; alt: string; focus: number };
 
@@ -85,13 +72,10 @@ function PhotoField({ label, value, onChange }: { label: string; value: PhotoVal
     if (!chosen) return;
     setNote("Uploading the photo");
     try {
-      const response = await fetch("/api/media", { method: "POST", body: await shrink(chosen), headers: { "x-file-name": encodeURIComponent(chosen.name.slice(0, 100)) } });
-      const answer = await response.json();
-      if (!response.ok) return setNote(answer.error);
-      onChange({ src: answer.src, alt: "", focus: 50 });
+      onChange({ src: await uploadPhoto(chosen), alt: "", focus: 50 });
       setNote("Photo added. Describe it below, then save.");
-    } catch {
-      setNote("That file couldn’t be read. Try a JPEG or PNG photo.");
+    } catch (error) {
+      setNote((error as Error).message);
     }
   }
 
@@ -106,7 +90,11 @@ function PhotoField({ label, value, onChange }: { label: string; value: PhotoVal
     <fieldset className="grid gap-4 sm:grid-cols-[14rem_1fr]">
       <legend className="mb-1.5 font-sans text-sm font-medium">{label}</legend>
       <div className="relative aspect-4/3 overflow-hidden border border-hairline bg-stage">
-        {value.src ? <Image src={value.src} alt="" fill sizes="224px" style={{ objectPosition: `50% ${value.focus}%` }} className="object-cover" /> : <span className="grid h-full place-items-center text-sm text-slate">No photo</span>}
+        {value.src ? (
+          <Image src={value.src} alt="" fill sizes="224px" style={{ objectPosition: `50% ${value.focus}%` }} className="object-cover" />
+        ) : (
+          <span className="grid h-full place-items-center text-sm text-slate">No photo</span>
+        )}
       </div>
       <div className="grid content-start gap-4">
         {!locked && (
@@ -188,7 +176,7 @@ function ListField({ label, shape, value, onChange }: { label: string; shape: Js
           return (
             <li key={i} className="border-t border-hairline">
               <div className="flex flex-wrap items-center gap-x-4 py-2">
-                <button type="button" aria-expanded={open === i} onClick={() => setOpen(open === i ? null : i)} className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left">
+                <button type="button" aria-expanded={open === i} onClick={() => setOpen(open === i ? null : i)} className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left @max-md:basis-full">
                   <svg aria-hidden viewBox="0 0 16 16" fill="none" className={`size-3.5 shrink-0 transition-transform ${open === i ? "rotate-90" : ""}`}>
                     <path d="m6 3 5 5-5 5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
                   </svg>
@@ -244,7 +232,7 @@ function ListField({ label, shape, value, onChange }: { label: string; shape: Js
   );
 }
 
-function Fields({ shape, value, onChange }: { shape: Json; value: Json; onChange: (value: Json) => void }) {
+export function Fields({ shape, value, onChange }: { shape: Json; value: Json; onChange: (value: Json) => void }) {
   const locked = useContext(Locked);
   const fields = value as Record<string, Json>;
   return Object.entries(shape as Record<string, Json>).map(([key, kind]) => {
@@ -293,9 +281,12 @@ function Fields({ shape, value, onChange }: { shape: Json; value: Json; onChange
   });
 }
 
-type Props = { doc: DocKey; value: Json; version: number; canEdit: boolean; history: { id: string; label: string; value: Json }[] };
+/** The part of a list or setting that is edited as a form. */
+export const shapeFor = (doc: DocKey, only?: string[]): Json => (only ? Object.fromEntries(Object.entries(shapes[doc] as Record<string, Json>).filter(([key]) => only.includes(key))) : shapes[doc]);
 
-export function DocEditor({ doc, value: saved, version, canEdit, history }: Props) {
+type Props = { doc: DocKey; only?: string[]; value: Json; version: number; canEdit: boolean; history: { id: string; label: string; value: Json }[] };
+
+export function DocEditor({ doc, only, value: saved, version, canEdit, history }: Props) {
   const [value, setValue] = useState(saved);
   const [currentVersion, setCurrentVersion] = useState(version);
   const [changed, setChanged] = useState(false);
@@ -331,10 +322,10 @@ export function DocEditor({ doc, value: saved, version, canEdit, history }: Prop
       <div className="grid gap-12 xl:grid-cols-[1fr_18rem]">
         <div>
           <div className="grid gap-7">
-            <Fields shape={shapes[doc]} value={value} onChange={edit} />
+            <Fields shape={shapeFor(doc, only)} value={value} onChange={edit} />
           </div>
           {canEdit && (
-            <div className="sticky bottom-0 z-20 mt-10 flex flex-wrap items-center gap-4 border-t border-black bg-page py-4">
+            <div className="sticky bottom-0 z-20 mt-10 flex flex-wrap items-center gap-4 border-t border-hairline bg-white py-4">
               <button type="button" onClick={save} disabled={busy || !changed} className={`${buttonClass()} disabled:opacity-50`}>
                 {busy ? "Saving" : "Save and publish"}
               </button>

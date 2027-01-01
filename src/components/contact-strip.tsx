@@ -1,10 +1,9 @@
-import { getContent } from "@/server/content";
+import type { Content } from "@/content/defaults";
 import { EmailForm } from "./email-form";
 import { SmartLink, wrap } from "./ui";
 
 /** Closes every page, above the footer. */
-export async function ContactStrip() {
-  const { contact, settings } = await getContent();
+export function ContactStrip({ contact, settings }: Pick<Content, "contact" | "settings">) {
   return (
     <section className="border-t border-hairline py-12 lg:py-10">
       <div className={`${wrap} grid gap-14 lg:grid-cols-2 lg:gap-24`}>

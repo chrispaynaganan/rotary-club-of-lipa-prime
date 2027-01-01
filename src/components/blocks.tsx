@@ -1,16 +1,15 @@
 import Image from "next/image";
 import Link from "next/link";
+import type { CSSProperties } from "react";
 import type { NewsItem, Project } from "@/content/defaults";
-import { longDate, scheduleText } from "@/lib/dates";
-import { getContent } from "@/server/content";
-import { ItemTitle, Rows } from "./ui";
+import { longDate } from "@/lib/dates";
 
-export function ProjectItem({ project, className = "", sizes }: { project: Project; className?: string; sizes: string }) {
+export function ProjectItem({ project, sizes, height, round }: { project: Project; sizes: string; height: number; round: number }) {
   return (
-    <article id={project.slug} className={className}>
+    <article>
       <Link href={`/service/${project.slug}`} className="group block">
         {project.photo.src && (
-          <div className="relative aspect-4/3 overflow-hidden lg:aspect-auto lg:h-125">
+          <div style={{ "--height": height, borderRadius: round } as CSSProperties} className="photo-height squircle relative max-lg:aspect-4/3 overflow-hidden">
             <Image src={project.photo.src} alt={project.photo.alt} fill sizes={sizes} style={{ objectPosition: `50% ${project.photo.focus}%` }} className="object-cover" />
           </div>
         )}
@@ -20,33 +19,6 @@ export function ProjectItem({ project, className = "", sizes }: { project: Proje
         <p className="mt-2 text-sm text-slate italic">{longDate(project.date) || "Date to be confirmed"}</p>
       </Link>
     </article>
-  );
-}
-
-export async function MeetingDetails() {
-  const { city, province, meeting } = (await getContent()).settings;
-  const { weekday, venue, address, guests } = meeting;
-  const place = address ? `${address}, ${city}` : `${city}, ${province}`;
-  return (
-    <Rows
-      navy
-      narrow
-      items={[
-        { title: "Regular meeting", text: weekday ? scheduleText(meeting) : `${scheduleText(meeting)}. Ask us for the exact date before you come.` },
-        { title: "Venue", text: venue },
-        {
-          title: "Location",
-          text: address ? (
-            <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${venue}, ${place}`)}`} className="underline underline-offset-4">
-              {place}
-            </a>
-          ) : (
-            place
-          ),
-        },
-        { title: "Guests", text: guests },
-      ]}
-    />
   );
 }
 
@@ -68,23 +40,14 @@ export function NewsList({ items }: { items: NewsItem[] }) {
   );
 }
 
-export function Values({ items }: { items: { title: string; text: string }[] }) {
-  return (
-    <ul className="grid gap-8 md:grid-cols-3">
-      {items.map((item) => (
-        <li key={item.title} className="border-t border-hairline pt-6">
-          <ItemTitle>{item.title}</ItemTitle>
-          <p className="mt-2 max-w-90 text-sm leading-normal text-slate">{item.text}</p>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 export function MembershipCard() {
   return (
     <div className="grid place-items-center bg-stage px-5 py-14 sm:py-21">
-      <div role="img" aria-label="Design of the club's planned NFC membership card" className="squircle flex aspect-107/68 w-full max-w-107 flex-col justify-between rounded-bar bg-navy p-5 text-white shadow-2xl shadow-navy/40 sm:p-7">
+      <div
+        role="img"
+        aria-label="Design of the club's planned NFC membership card"
+        className="squircle flex aspect-107/68 w-full max-w-107 flex-col justify-between rounded-bar bg-navy p-5 text-white shadow-2xl shadow-navy/40 sm:p-7"
+      >
         <Image src="/logo-reversed.png" alt="" width={811} height={169} className="h-8 w-auto self-start sm:h-9" />
         <div className="flex items-end justify-between">
           <div>

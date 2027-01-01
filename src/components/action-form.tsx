@@ -4,7 +4,7 @@ import { useActionState, useEffect, useRef, useState, type ReactNode } from "rea
 import type { Result } from "@/server/actions";
 import { buttonClass } from "./ui";
 
-export const control = "squircle block min-h-11 w-full rounded-xl border border-black/60 bg-white px-4 py-2.5 font-serif text-base text-black placeholder:text-slate disabled:bg-black/5";
+export const control = "squircle block min-h-11 w-full rounded-xl border border-black/35 bg-white px-4 py-2.5 text-base text-black placeholder:text-slate disabled:bg-black/5";
 
 export function Labeled({ label, hint, children, className = "" }: { label: string; hint?: string; children: ReactNode; className?: string }) {
   return (

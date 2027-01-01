@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f86d6"/><stop offset=".55" stop-color="#8cc4ee"/><stop offset="1" stop-color="#e4f1f8"/></linearGradient>
+    <linearGradient id="lake" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9fcbe4"/><stop offset="1" stop-color="#2f78ad"/></linearGradient>
+    <linearGradient id="far" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6a95bd"/><stop offset="1" stop-color="#a9c8dd"/></linearGradient>
+    <linearGradient id="near" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4d8a62"/><stop offset="1" stop-color="#7fb36e"/></linearGradient>
+    <linearGradient id="grass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#86b94f"/><stop offset="1" stop-color="#3f7f38"/></linearGradient>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h1600v620H0z"/>
+  <g fill="#fff">
+    <path opacity=".9" d="M40 210c10-38 58-52 88-28 16-44 86-52 112-10 40-22 88 2 88 40 34 0 48 34 24 48H28c-30-12-18-50 12-50Z"/>
+    <path opacity=".75" d="M1210 130c8-30 46-40 70-22 14-36 70-42 92-8 32-18 70 2 70 32 28 0 38 28 20 38h-262c-24-10-14-40 10-40Z"/>
+    <path opacity=".6" d="M700 70c8-22 36-28 52-14 12-24 50-26 64-2 22-10 44 2 46 20 18 0 24 18 12 24H692c-16-8-8-28 8-28Z"/>
+  </g>
+  <path fill="url(#far)" d="M0 520c90-30 150-120 230-150 60-22 96 10 150 48 60 42 110 20 170-20 70-46 120-38 190 14 80 60 150 76 240 60 110-20 170-100 260-130 80-26 130 14 190 60 60 44 110 60 170 66v152H0z"/>
+  <path fill="url(#lake)" d="M0 590h1600v220H0z"/>
+  <path fill="#5f8fa8" d="M560 600c60-8 92-44 128-84 18-20 34-22 50-10 14 10 30 8 44-2 20-14 40-2 56 18 32 40 70 72 130 78z"/>
+  <path fill="#fff" opacity=".35" d="M300 660h240v4H300zm520 40h320v4H820zM120 730h200v4H120zm940-80h180v3h-180z"/>
+  <path fill="url(#near)" d="M0 640c120-34 220-26 330 8 90 28 150 62 210 92H0zm1600-20c-130-30-240-10-340 34-80 36-130 66-190 86h530z"/>
+  <path fill="url(#grass)" d="M0 760c260-50 520-30 800-16 300 14 560-34 800-4v260H0z"/>
+  <g stroke="#2f6a2e" stroke-width="5" stroke-linecap="round" fill="none"><path d="M60 1000c0-60-10-110-34-150M96 1000c4-70 20-120 46-160M180 1000c-4-50-16-90-36-120M1500 1000c0-70 14-130 40-170M1450 1000c-4-60-20-100-44-130M1560 1000c4-50 14-90 30-116M300 1000c2-40 12-74 30-100M1320 1000c-2-44-14-80-32-104"/></g>
+  <g fill="#f2a618"><circle cx="26" cy="846" r="13"/><circle cx="142" cy="836" r="11"/><circle cx="1540" cy="826" r="13"/><circle cx="1406" cy="866" r="10"/></g>
+  <g fill="#fff"><circle cx="144" cy="878" r="9"/><circle cx="330" cy="896" r="9"/><circle cx="1288" cy="892" r="9"/><circle cx="1590" cy="880" r="10"/></g>
+</svg>

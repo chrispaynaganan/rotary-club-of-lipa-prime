@@ -1,6 +1,6 @@
 import { ActionForm, control, Labeled } from "@/components/action-form";
 import { PersonRow } from "@/components/admin/person-row";
-import { AdminShell } from "@/components/admin/shell";
+import { AdminShell, Panel } from "@/components/admin/shell";
 import { areas, levelNames, levelsFor } from "@/lib/access";
 import { addUser } from "@/server/actions";
 import { cleanAccess, requireOwner } from "@/server/auth";
@@ -12,10 +12,8 @@ export default async function People() {
   const user = await requireOwner();
   const people = await db()`select id, name, email, owner, active, access, password is not null as joined, last_seen from club.users order by owner desc, name`;
   return (
-    <AdminShell user={user} title="People" intro="Add club members and choose what each person can do. Only owners can see this page.">
-      <section className="border-t border-hairline pt-7">
-        <h2 className="font-sans text-xl font-medium tracking-tight">Add someone</h2>
-        <p className="mt-2 mb-6 max-w-prose leading-normal text-slate">With no access to the areas below, a person can still sign in as a member to read minutes and update their own details.</p>
+    <AdminShell user={user} title="Members and access" intro="Add club members and choose what each person can do. Only owners can see this page.">
+      <Panel title="Add someone" text="With no access to the areas below, a person can still sign in as a member to read minutes and update their own details.">
         <ActionForm action={addUser} button="Add and get their sign-in link">
           <div className="grid gap-5 md:grid-cols-2">
             <Labeled label="Name">
@@ -39,11 +37,10 @@ export default async function People() {
             ))}
           </div>
         </ActionForm>
-      </section>
+      </Panel>
 
-      <section className="mt-14">
-        <h2 className="font-sans text-xl font-medium tracking-tight">Everyone with an account</h2>
-        <ul className="mt-4 border-b border-hairline">
+      <Panel title="Everyone with an account" className="mt-4">
+        <ul className="-mb-3">
           {people.map((person) => (
             <PersonRow
               key={person.id}
@@ -60,7 +57,7 @@ export default async function People() {
             />
           ))}
         </ul>
-      </section>
+      </Panel>
     </AdminShell>
   );
 }

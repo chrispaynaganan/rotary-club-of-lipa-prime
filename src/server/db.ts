@@ -48,6 +48,12 @@ async function createTables() {
       create index if not exists attempts_who on club.attempts (who, at);
       create table if not exists club.content (key text primary key, value jsonb not null, version integer not null default 1, saved_at timestamptz not null default now(), saved_by text not null);
       create table if not exists club.revisions (id bigint generated always as identity primary key, key text not null, value jsonb not null, saved_at timestamptz not null default now(), saved_by text not null);
+      create table if not exists club.pages (
+        path text primary key, kind text not null, live jsonb, draft jsonb, version integer not null default 1,
+        removed boolean not null default false, saved_at timestamptz not null default now(), saved_by text not null, published_at timestamptz
+      );
+      create table if not exists club.page_versions (id bigint generated always as identity primary key, path text not null, value jsonb not null, saved_at timestamptz not null default now(), saved_by text not null);
+      create index if not exists page_versions_path on club.page_versions (path, id);
       create table if not exists club.events (
         id uuid primary key default gen_random_uuid(),
         date date not null, start_time text not null default '', end_time text not null default '',
@@ -70,6 +76,7 @@ async function createTables() {
       alter table club.users enable row level security; alter table club.sessions enable row level security; alter table club.links enable row level security;
       alter table club.attempts enable row level security; alter table club.content enable row level security; alter table club.revisions enable row level security;
       alter table club.events enable row level security; alter table club.media enable row level security; alter table club.activity enable row level security;
+      alter table club.pages enable row level security; alter table club.page_versions enable row level security;
       alter table club.salts enable row level security; alter table club.visits enable row level security;
     `);
   });

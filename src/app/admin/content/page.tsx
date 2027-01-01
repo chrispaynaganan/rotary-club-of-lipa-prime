@@ -1,31 +1,74 @@
 import Link from "next/link";
 import { AdminShell } from "@/components/admin/shell";
-import { docs } from "@/content/defaults";
+import { NewButton } from "@/components/admin/new-button";
+import { SectionView, type Site } from "@/components/sections";
 import { can } from "@/lib/access";
+import { longDate } from "@/lib/dates";
 import { requireArea } from "@/server/auth";
-import { db } from "@/server/db";
+import { getSite, pageEntries, type PageEntry } from "@/server/pages";
 
 const day = new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", dateStyle: "medium" });
 
-export default async function ContentList() {
-  const user = await requireArea("content");
-  const saved = new Map((await db()`select key, saved_at, saved_by from club.content`).map((row) => [row.key, row]));
+const views = {
+  page: { title: "Pages", intro: "Open a page to edit it on the canvas.", add: "Add a page" },
+  story: { title: "News", intro: "Stories and announcements, newest first.", add: "Write a story" },
+  project: { title: "Projects", intro: "Projects also appear on the calendar once they have a date.", add: "Add a project" },
+};
+
+/** The top of a page, drawn small from the page itself. */
+function Thumbnail({ entry, site }: { entry: PageEntry; site: Site }) {
+  const visible = entry.page.sections.filter((section) => !section.hidden).slice(0, 2);
   return (
-    <AdminShell user={user} title="Website content" intro={can(user, "content", "edit") ? "Choose what to edit. Changes go live as soon as you save, and you can go back to an earlier version." : "You can read everything here. Ask an owner if you need to edit."}>
-      <ul className="border-b border-hairline">
-        {docs.map((doc) => {
-          const row = saved.get(doc.key);
-          return (
-            <li key={doc.key} className="border-t border-hairline">
-              <Link href={`/admin/content/${doc.key}`} className="group grid gap-x-8 gap-y-1 py-4 md:grid-cols-[15rem_1fr_auto] md:items-baseline">
-                <span className="font-sans text-lg font-medium tracking-tight underline-offset-4 group-hover:underline">{doc.name}</span>
-                <span className="text-slate">{doc.about}</span>
-                <span className="text-sm text-slate">{row ? `${day.format(row.saved_at)}, ${row.saved_by}` : "Not edited yet"}</span>
+    <div
+      aria-hidden
+      inert
+      className="squircle @container relative aspect-16/9 overflow-hidden rounded-xl bg-page ring-1 ring-black/8 transition-shadow duration-200 group-hover:shadow-lg group-hover:ring-2 group-hover:ring-azure"
+    >
+      <div className="small-page absolute top-0 left-0 font-serif text-black">
+        {visible.map((section, i) => (
+          <SectionView key={section.id} section={section} site={site} path={entry.path} first={i === 0} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export default async function ContentList({ searchParams }: { searchParams: Promise<{ show?: string | string[] }> }) {
+  const { show } = await searchParams;
+  const user = await requireArea("content");
+  const kind = show === "news" ? "story" : show === "projects" ? "project" : "page";
+  const view = views[kind];
+  const [site, all] = await Promise.all([getSite(), pageEntries()]);
+  const entries = all.filter((entry) => entry.kind === kind);
+  if (kind !== "page") entries.sort((a, b) => b.page.sections[0].date.localeCompare(a.page.sections[0].date));
+  return (
+    <AdminShell
+      user={user}
+      title={view.title}
+      intro={can(user, "content", "edit") ? view.intro : "You can look at everything here. Ask an owner if you need to edit."}
+      actions={can(user, "content", "edit") && <NewButton kind={kind} label={view.add} />}
+    >
+      <ul className="grid gap-x-5 gap-y-7 sm:grid-cols-2 xl:grid-cols-3">
+        {entries.map((entry) => (
+          <li key={entry.path} className="group relative">
+            <Thumbnail entry={entry} site={site} />
+            <span className="mt-3 flex items-baseline justify-between gap-3">
+              <Link href={`/admin/editor?page=${encodeURIComponent(entry.path)}`} className="truncate font-medium after:absolute after:inset-0">
+                {entry.name}
               </Link>
-            </li>
-          );
-        })}
+              {entry.state !== "live" && <span className="squircle shrink-0 rounded-md bg-gold/20 px-1.5 py-0.5 text-xs text-gold-ink">{entry.state === "draft" ? "Not published" : "Unpublished changes"}</span>}
+            </span>
+            <span className="mt-0.5 block truncate text-sm text-slate">
+              {kind === "page"
+                ? entry.savedAt
+                  ? `Edited ${day.format(entry.savedAt)} by ${entry.savedBy}`
+                  : entry.path
+                : [entry.page.sections[0].category, longDate(entry.page.sections[0].date)].filter(Boolean).join(", ") || "No date yet"}
+            </span>
+          </li>
+        ))}
       </ul>
+      {entries.length === 0 && <p className="text-slate">Nothing here yet.</p>}
     </AdminShell>
   );
 }

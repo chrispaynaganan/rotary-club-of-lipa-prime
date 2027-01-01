@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { DocEditor } from "@/components/admin/doc-editor";
-import { AdminShell } from "@/components/admin/shell";
+import { AdminShell, Panel } from "@/components/admin/shell";
 import { ButtonLink } from "@/components/ui";
 import { defaults, docs, type DocKey } from "@/content/defaults";
 import { fitDoc, type Json } from "@/content/fit";
@@ -21,18 +21,30 @@ export default async function EditDoc({ params }: { params: Promise<{ doc: strin
   ]);
   const start = defaults[doc.key] as unknown as Json;
   return (
-    <AdminShell user={user} title={doc.name} intro={doc.about} actions={<ButtonLink variant="line" href={doc.path}>View on the website</ButtonLink>}>
-      <DocEditor
-        key={doc.key}
-        doc={doc.key}
-        value={(row ? fitDoc(doc.key as DocKey, row.value) : start) as unknown as Json}
-        version={row?.version ?? 0}
-        canEdit={can(user, "content", "edit")}
-        history={[
-          ...revisions.map((item) => ({ id: String(item.id), label: `${when.format(item.saved_at)}, ${item.saved_by}`, value: fitDoc(doc.key as DocKey, item.value) as unknown as Json })),
-          { id: "start", label: "The original version", value: start },
-        ]}
-      />
+    <AdminShell
+      user={user}
+      title={doc.name}
+      intro={doc.about}
+      actions={
+        <ButtonLink variant="line" href={doc.path}>
+          View on the website
+        </ButtonLink>
+      }
+    >
+      <Panel>
+        <DocEditor
+          key={doc.key}
+          doc={doc.key}
+          only={doc.only}
+          value={(row ? fitDoc(doc.key as DocKey, row.value) : start) as unknown as Json}
+          version={row?.version ?? 0}
+          canEdit={can(user, "content", "edit")}
+          history={[
+            ...revisions.map((item) => ({ id: String(item.id), label: `${when.format(item.saved_at)}, ${item.saved_by}`, value: fitDoc(doc.key as DocKey, item.value) as unknown as Json })),
+            { id: "start", label: "The original version", value: start },
+          ]}
+        />
+      </Panel>
     </AdminShell>
   );
 }

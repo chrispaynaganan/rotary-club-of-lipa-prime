@@ -11,7 +11,7 @@ const nextConfig: NextConfig = {
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
         ],
       },
-      { source: "/:area(admin|members|invite|member-login)/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex" }] },
+      { source: "/:area(admin|members|invite|member-login|preview)/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex" }] },
       { source: "/invite/:path*", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
     ];
   },

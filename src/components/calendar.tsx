@@ -171,7 +171,13 @@ export function ClubCalendar({ schedule, exactDays, monthlyFocus }: CalendarInfo
             </span>
           ))}
         </div>
-        <div ref={grid} role="group" aria-label={`Days in ${monthName(month)}`} onKeyDown={keys} className={`grid grid-cols-7 border-t border-l border-hairline transition-opacity duration-150 ${ready ? "" : "opacity-60"}`}>
+        <div
+          ref={grid}
+          role="group"
+          aria-label={`Days in ${monthName(month)}`}
+          onKeyDown={keys}
+          className={`grid grid-cols-7 border-t border-l border-hairline transition-opacity duration-150 ${ready ? "" : "opacity-60"}`}
+        >
           {monthGrid(month).map((day) => {
             const list = events.filter((event) => event.date === day);
             const isPicked = day === picked;
@@ -243,7 +249,7 @@ export function ClubCalendar({ schedule, exactDays, monthlyFocus }: CalendarInfo
 }
 
 /** Opens the calendar over the page. */
-export function CalendarButton({ variant = "light", ...info }: CalendarInfo & { variant?: "gold" | "line" | "light" }) {
+export function CalendarButton({ variant = "line", label = "View club calendar", ...info }: CalendarInfo & { variant?: "gold" | "line" | "text"; label?: string }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
   const close = () => dialog.current?.close();
@@ -259,14 +265,14 @@ export function CalendarButton({ variant = "light", ...info }: CalendarInfo & { 
         }}
         className={buttonClass(variant)}
       >
-        View club calendar
+        {label}
       </button>
       <dialog
         ref={dialog}
         aria-label="Club calendar"
         onClose={() => setOpen(false)}
         onClick={(event) => (event.target === event.currentTarget || (event.target as HTMLElement).closest("a")) && close()}
-        className="popup m-auto max-h-[calc(100dvh-1.5rem)] w-[calc(100%-1.5rem)] max-w-270 overscroll-contain rounded-bar bg-page text-left font-serif text-black"
+        className="popup tone-light m-auto max-h-[calc(100dvh-1.5rem)] w-[calc(100%-1.5rem)] max-w-270 overscroll-contain rounded-bar bg-page text-left font-serif text-black"
       >
         <div className="p-5 sm:p-8">
           <div className="mb-5 flex items-center justify-between gap-4">

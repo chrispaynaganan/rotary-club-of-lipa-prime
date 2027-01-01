@@ -5,6 +5,8 @@ The club website, built with Next.js and Tailwind CSS. Pushing to `main` publish
 - `/` is the public website.
 - `/member-login` is where members sign in to read minutes and update their details.
 - `/admin` (or `/dev`) is where owners and editors manage everything.
+- `/admin/editor?page=/our-club` opens a page on a full-screen canvas. Every page, story and project is a list of sections that can be typed into, moved, styled, added or hidden. Changes are kept as a draft until someone presses Publish, and `/preview/our-club` shows the draft to people who manage the site.
+- Colors, fonts and the logo can't be changed in the editor, so pages stay within Rotary's branding.
 
 ## First-time setup
 
@@ -24,7 +26,10 @@ New people get a private link to choose their own password. It works once and ex
 
 | Folder | What it holds |
 | --- | --- |
-| `src/content/defaults.ts` | Starting content, and the list of what `/admin` can edit. Adding a field here adds it to the editor. |
+| `src/content/sections.ts` | The kinds of sections, what each one can change, the checks on saved pages, and the original pages |
+| `src/components/sections.tsx` | Draws every section, on the website and on the canvas |
+| `src/components/editor` | The full-screen editor |
+| `src/content/defaults.ts` | Starting content, and the lists and settings edited as forms in `/admin` |
 | `src/app/(site)` | Public pages |
 | `src/app/admin` | Admin screens |
 | `src/server` | Database, sign-in, permissions, saving, and insights |
@@ -46,7 +51,7 @@ Forms write the visitor's answers into an email to the club and open it in their
 
 ## Privacy
 
-Visits are counted without cookies or stored IP addresses, and are deleted after 13 months. If you change what is collected, update the privacy policy in `/admin`, under **Extra pages**.
+Visits are counted without cookies or stored IP addresses, and are deleted after 13 months. If you change what is collected, update the privacy policy in `/admin`, under **Pages**.
 
 ## Using this for another club
 

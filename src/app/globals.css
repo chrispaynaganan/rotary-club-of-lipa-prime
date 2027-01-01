@@ -35,7 +35,53 @@
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
+/* Text, lines and buttons follow the background they sit on, so every choice in the editor stays readable. */
+@theme inline {
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-label: var(--label);
+  --color-action: var(--action);
+  --color-action-deep: var(--action-deep);
+  --color-action-ink: var(--action-ink);
+}
+
+@theme {
+  --color-azure: #0067c8;
+  --color-desk: #e4e7eb;
+  --color-field: #eef0f2;
+  --text-ui: 0.8125rem;
+  --text-ui--line-height: 1.4;
+  --shadow-panel: 0 0 0 1px rgb(1 23 46 / 0.07), 0 2px 6px rgb(1 23 46 / 0.06), 0 12px 32px rgb(1 23 46 / 0.1);
+}
+
 @layer base {
+  :root,
+  .tone-light {
+    --ink: black;
+    --muted: var(--color-slate);
+    --line: var(--color-hairline);
+    --label: black;
+    --action: var(--color-gold);
+    --action-deep: var(--color-gold-deep);
+    --action-ink: black;
+  }
+
+  .tone-dark {
+    --ink: white;
+    --muted: rgb(255 255 255 / 0.82);
+    --line: rgb(255 255 255 / 0.25);
+    --label: var(--color-gold);
+  }
+
+  .tone-gold {
+    --muted: rgb(0 0 0 / 0.82);
+    --line: rgb(0 0 0 / 0.3);
+    --action: var(--color-navy);
+    --action-deep: black;
+    --action-ink: white;
+  }
+
   html {
     background: var(--color-page);
     scroll-padding-top: 6.5rem;
@@ -96,6 +142,54 @@
     linear-gradient(to top, rgb(0 0 0 / 0.72), rgb(0 0 0 / 0) 42%), linear-gradient(to right, rgb(0 0 0 / 0.72), rgb(0 0 0 / 0.5) 45%, rgb(0 0 0 / 0.12) 85%);
 }
 
+/* Section spacing is set for wide screens and shrinks by a third on smaller ones. */
+@utility section-space {
+  padding-top: calc(var(--top) * 0.667px);
+  padding-bottom: calc(var(--bottom) * 0.667px);
+
+  @media (width >= 64rem) {
+    padding-top: calc(var(--top) * 1px);
+    padding-bottom: calc(var(--bottom) * 1px);
+  }
+}
+
+@utility photo-height {
+  @media (width >= 64rem) {
+    aspect-ratio: auto;
+    height: calc(var(--height) * 1px);
+  }
+}
+
+@utility opening-height {
+  min-height: calc(var(--height) * 0.86px);
+
+  @media (width >= 64rem) {
+    min-height: calc(var(--height) * 1px);
+  }
+
+  @media (max-height: 30rem) {
+    min-height: 0;
+  }
+}
+
+/* Draws a page at full size, then shrinks it to the width of its box. */
+@utility small-page {
+  --page: 1280;
+  width: calc(var(--page) * 1px);
+  transform: scale(tan(atan2(100cqw, calc(var(--page) * 1px))));
+  transform-origin: top left;
+
+  @media (width < 64rem) {
+    --page: 390;
+  }
+}
+
+@utility two-sides {
+  @media (width >= 64rem) {
+    grid-template-columns: calc((100% - --spacing(15)) * var(--split) / 100) minmax(0, 1fr);
+  }
+}
+
 .drawer {
   transform: translateX(100%);
   transition:
@@ -151,5 +245,78 @@
   header,
   footer {
     display: none !important;
+  }
+}
+
+/* The editor's canvas. --z is the zoom, so outlines and handles keep their size on screen. */
+.canvas {
+  cursor: default;
+  touch-action: none;
+  overflow: hidden;
+}
+
+.canvas :is(a, button, label, input, select, textarea) {
+  cursor: default;
+}
+
+.canvas header.sticky {
+  position: relative;
+}
+
+.canvas :is(form, dl, details, [data-still]) {
+  pointer-events: none;
+}
+
+/* Lets a click beside the words reach the photo behind them. */
+.canvas .opening-height {
+  pointer-events: none;
+}
+
+.canvas .opening-height :is([data-at], [data-typing], [data-slide]) {
+  pointer-events: auto;
+}
+
+.canvas [data-at]:not(:has([data-at]:hover)):hover {
+  outline: calc(1.5px / var(--z)) solid var(--color-azure);
+  outline-offset: calc(2px / var(--z));
+}
+
+.canvas [data-typing] {
+  cursor: text;
+  user-select: text;
+  outline: calc(2px / var(--z)) solid var(--color-azure) !important;
+  outline-offset: calc(4px / var(--z));
+  caret-color: var(--color-azure);
+  min-width: 2ch;
+}
+
+.editor-ui :focus-visible {
+  outline: 2px solid var(--color-azure);
+  outline-offset: 1px;
+}
+
+.editor-ui input[type="range"] {
+  accent-color: var(--color-azure);
+}
+
+@utility at-zoom {
+  transform: scale(calc(1 / var(--z)));
+}
+
+.rise {
+  transition:
+    opacity 180ms var(--ease-out-strong),
+    transform 180ms var(--ease-out-strong);
+
+  @starting-style {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .panel {
+    background: white !important;
+    backdrop-filter: none !important;
   }
 }

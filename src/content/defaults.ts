@@ -360,23 +360,18 @@ export type Photo = Content["ourClub"]["photo"];
 export type Project = Content["projects"]["items"][number];
 export type NewsItem = Content["news"]["items"][number];
 
-/** The order and names used in the /admin content list. */
-export const docs: { key: DocKey; name: string; about: string; path: string }[] = [
-  { key: "settings", name: "Club details", about: "Name, email, meeting schedule, venue, social links, preview note", path: "/" },
-  { key: "home", name: "Homepage", about: "Headline, photos, and every section", path: "/" },
-  { key: "ourClub", name: "Our Club", about: "The club’s story and links", path: "/our-club" },
-  { key: "officers", name: "Officers", about: "Names, roles, and photos", path: "/our-club/officers" },
-  { key: "president", name: "President’s message", about: "Message, name, and photo", path: "/our-club/presidents-message" },
-  { key: "rotaract", name: "Rotaract club", about: "UB Lipa Prime", path: "/our-club/rotaract" },
-  { key: "projects", name: "Projects", about: "Add, edit, and reorder projects", path: "/service#projects" },
-  { key: "service", name: "Service page", about: "Introduction and focus areas", path: "/service" },
-  { key: "partners", name: "Partners", about: "Partner list and how to work with the club", path: "/service/partners" },
-  { key: "volunteer", name: "Volunteer", about: "Ways to help", path: "/service/volunteer" },
-  { key: "events", name: "Meetings & Events page", about: "Page text and Rotary’s monthly focus", path: "/events" },
-  { key: "membership", name: "Membership", about: "Reasons and steps to join", path: "/membership" },
-  { key: "guide", name: "New member guide", about: "First-year plan", path: "/membership/new-member-guide" },
-  { key: "news", name: "News", about: "Stories and announcements", path: "/news" },
-  { key: "contact", name: "Contact", about: "Contact page and the section above the footer", path: "/contact" },
-  { key: "menus", name: "Menus", about: "Main menu and footer links", path: "/" },
-  { key: "pages", name: "Extra pages", about: "Privacy, terms, and any new page you add", path: "/privacy" },
+/** Lists and settings edited as forms in /admin. Everything else on a page is edited on the canvas. */
+export const docs: { key: DocKey; name: string; about: string; path: string; only?: string[] }[] = [
+  { key: "settings", name: "Club details", about: "Name, email, meeting schedule, venue and social links", path: "/" },
+  { key: "officers", name: "Officers", about: "Names, roles and photos", path: "/our-club/officers", only: ["list"] },
+  { key: "partners", name: "Partners", about: "The groups you serve with", path: "/service/partners", only: ["list"] },
+  { key: "menus", name: "Menus", about: "The main menu and the footer links", path: "/" },
+  {
+    key: "contact",
+    name: "Contact section",
+    about: "The section above the footer, and the topics in the contact form",
+    path: "/contact",
+    only: ["stripTitle", "stripText", "stripLinks", "subscribeTitle", "subscribeText", "topics"],
+  },
+  { key: "events", name: "Monthly focus", about: "Rotary’s focus for each month, shown on the calendar", path: "/events/calendar", only: ["monthlyFocus"] },
 ];

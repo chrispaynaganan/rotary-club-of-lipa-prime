@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { AdminShell } from "@/components/admin/shell";
+import { AdminShell, Panel } from "@/components/admin/shell";
 import { ButtonLink } from "@/components/ui";
 import { can, isStaff } from "@/lib/access";
 import { addDays, fullDate, timeRange, today } from "@/lib/dates";
 import { currentUser, userCount } from "@/server/auth";
-import { getContent } from "@/server/content";
+import { getContent, livePage } from "@/server/content";
 import { db, hasDatabase, ready } from "@/server/db";
 import { clubEvents } from "@/server/events";
 
@@ -18,27 +18,35 @@ export default async function Overview() {
   if (!user) redirect((await userCount()) ? "/member-login" : "/admin/setup");
   if (!isStaff(user)) redirect("/members");
 
-  const { settings, officers, president, projects } = await getContent();
+  const [{ settings, officers, projects }, message] = await Promise.all([getContent(), livePage("/our-club/presidents-message")]);
+  const open = (path: string) => `/admin/editor?page=${encodeURIComponent(path)}`;
   const missing = [
     !settings.meeting.weekday && { text: "Choose the weekday of your regular meetings, so they appear on the calendar", href: "/admin/content/settings" },
     !settings.meeting.address && { text: "Add the venue’s street address", href: "/admin/content/settings" },
     officers.list.some((officer) => !officer.name) && { text: `Add ${officers.list.filter((officer) => !officer.name).length} officer names`, href: "/admin/content/officers" },
-    !president.message && { text: "Add the president’s message", href: "/admin/content/president" },
-    projects.items.some((project) => !project.date || !project.area) && { text: "Complete the dates and areas of focus of your projects", href: "/admin/content/projects" },
+    message?.page.sections.some((section) => section.type === "letter" && !section.note) && { text: "Add the president’s message and name", href: open("/our-club/presidents-message") },
+    ...projects.items
+      .filter((project) => !project.date || !project.area)
+      .slice(0, 3)
+      .map((project) => ({ text: `Complete the date and area of focus of “${project.title}”`, href: open(`/service/${project.slug}`) })),
     !Object.values(settings.socials).some(Boolean) && { text: "Add the club’s Facebook page", href: "/admin/content/settings" },
     settings.showPreviewNote && { text: "Turn off the preview note once the club approves the site", href: "/admin/content/settings" },
-  ].filter((item) => item !== false);
+  ].filter((item) => typeof item === "object");
 
   const date = today();
   const [next, activity] = await Promise.all([clubEvents(date, addDays(date, 60), { member: true }), db()`select id, at, who, what from club.activity order by id desc limit 8`]);
 
   return (
-    <AdminShell user={user} title={`Hello, ${user.name.split(" ")[0]}`} intro="What needs attention, what is coming up, and what changed." actions={<ButtonLink variant="line" href="/">View the website</ButtonLink>}>
-      <div className="grid gap-x-12 gap-y-12 xl:grid-cols-2">
+    <AdminShell
+      user={user}
+      title={`Hello, ${user.name.split(" ")[0]}`}
+      intro="What needs attention, what is coming up, and what changed."
+      actions={can(user, "content") && <ButtonLink href="/admin/editor">Edit the homepage</ButtonLink>}
+    >
+      <div className="grid items-start gap-4 xl:grid-cols-2">
         {can(user, "content") && (
-          <section>
-            <h2 className="font-sans text-xl font-medium tracking-tight">Still to complete</h2>
-            <ul className="mt-4 border-b border-hairline">
+          <Panel title="Still to complete">
+            <ul className="-mb-2">
               {missing.length === 0 && <li className="border-t border-hairline py-4">Everything is filled in.</li>}
               {missing.map((item) => (
                 <li key={item.text} className="border-t border-hairline">
@@ -48,11 +56,10 @@ export default async function Overview() {
                 </li>
               ))}
             </ul>
-          </section>
+          </Panel>
         )}
-        <section>
-          <h2 className="font-sans text-xl font-medium tracking-tight">Next 60 days</h2>
-          <ul className="mt-4 border-b border-hairline">
+        <Panel title="Next 60 days">
+          <ul className="-mb-2">
             {next.length === 0 && <li className="border-t border-hairline py-4">Nothing is on the calendar yet.</li>}
             {next.slice(0, 6).map((event) => (
               <li key={event.id} className="border-t border-hairline py-3">
@@ -61,10 +68,9 @@ export default async function Overview() {
               </li>
             ))}
           </ul>
-        </section>
-        <section className="xl:col-span-2">
-          <h2 className="font-sans text-xl font-medium tracking-tight">Recent changes</h2>
-          <ul className="mt-4 border-b border-hairline">
+        </Panel>
+        <Panel title="Recent changes" className="xl:col-span-2">
+          <ul className="-mb-2">
             {activity.map((row) => (
               <li key={row.id} className="flex flex-wrap justify-between gap-x-8 gap-y-1 border-t border-hairline py-3 text-sm">
                 <span>
@@ -74,7 +80,7 @@ export default async function Overview() {
               </li>
             ))}
           </ul>
-        </section>
+        </Panel>
       </div>
     </AdminShell>
   );

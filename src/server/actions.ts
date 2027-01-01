@@ -4,8 +4,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { defaults, docs, type DocKey } from "@/content/defaults";
 import { fitDoc } from "@/content/fit";
+import { blankItem, builtIn, fitPage, fresh, make, moreNews, nameOfPage, projectButtons, type Page, type PageKind } from "@/content/sections";
 import { ageGroups, areas, genders } from "@/lib/access";
-import { fullDate, isDate } from "@/lib/dates";
+import { fullDate, isDate, today } from "@/lib/dates";
 import { kinds } from "@/lib/events";
 import {
   checkPassword,
@@ -24,11 +25,15 @@ import {
   startSession,
   tooManyAttempts,
 } from "./auth";
+import { livePage } from "./content";
 import { db, hasDatabase, log, ready } from "./db";
 
 export type Result = { error?: string; done?: string; link?: string };
 
-const text = (form: FormData, name: string, limit = 200) => String(form.get(name) ?? "").trim().slice(0, limit);
+const text = (form: FormData, name: string, limit = 200) =>
+  String(form.get(name) ?? "")
+    .trim()
+    .slice(0, limit);
 const isEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) && value.length <= 200;
 const isId = (value: string) => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(value);
 const refresh = () => revalidatePath("/", "layout");
@@ -156,6 +161,127 @@ export async function saveDoc(key: DocKey, value: unknown, version: number): Pro
   return { done: "Saved and live on the website.", version: saved, value: doc };
 }
 
+/* Pages */
+
+type Saved = Result & { version?: number; page?: Page };
+
+const clash = "Someone else saved this page while you had it open. Reload to see their version.";
+const folders: Record<PageKind, string> = { page: "", story: "/news", project: "/service" };
+/** Addresses the site uses itself. */
+const reserved = ["admin", "api", "dev", "events", "icons", "invite", "media", "member-login", "members", "news", "photos", "preview", "service"];
+const isPath = (value: unknown): value is string => typeof value === "string" && /^\/([a-z0-9-]+(\/[a-z0-9-]+)*)?$/.test(value) && value.length < 200;
+
+async function kindOf(path: string) {
+  const [row] = await db()`select kind, removed from club.pages where path = ${path}`;
+  return row && !row.removed ? (row.kind as PageKind) : (await livePage(path))?.kind;
+}
+
+/** Keeps unpublished changes. Visitors don't see them until the page is published. */
+export async function saveDraft(path: string, value: unknown, version: number): Promise<Saved> {
+  const user = await requireArea("content", "edit");
+  const kind = isPath(path) ? await kindOf(path) : undefined;
+  if (!kind) return { error: "This page no longer exists." };
+  const page = fitPage(value, kind);
+  const [row] = await db()`
+    insert into club.pages (path, kind, draft, saved_by) select ${path}, ${kind}, ${db().json(page as never)}, ${user.name} where ${version} = 0
+    on conflict (path) do nothing returning version`;
+  const [next] = row
+    ? [row]
+    : await db()`update club.pages set draft = ${db().json(page as never)}, version = version + 1, removed = false, saved_at = now(), saved_by = ${user.name} where path = ${path} and version = ${version} returning version`;
+  return next ? { version: next.version } : { error: clash };
+}
+
+export async function publishPage(path: string, value: unknown, version: number): Promise<Saved> {
+  const user = await requireArea("content", "edit");
+  const kind = isPath(path) ? await kindOf(path) : undefined;
+  if (!kind) return { error: "This page no longer exists." };
+  const page = fitPage(value, kind);
+  if (kind !== "page" && !page.sections[0].title) return { error: "Add a title before you publish." };
+  const next = await db().begin(async (sql) => {
+    await sql`select pg_advisory_xact_lock(hashtext(${path}))`;
+    const [current] = await sql`select version from club.pages where path = ${path}`;
+    if ((current?.version ?? 0) !== version) return null;
+    const json = sql.json(page as never);
+    await sql`insert into club.pages (path, kind, live, saved_by, published_at) values (${path}, ${kind}, ${json}, ${user.name}, now()) on conflict (path) do update set live = excluded.live, draft = null, removed = false, version = club.pages.version + 1, saved_at = now(), saved_by = excluded.saved_by, published_at = now()`;
+    await sql`insert into club.page_versions (path, value, saved_by) values (${path}, ${json}, ${user.name})`;
+    await sql`delete from club.page_versions where path = ${path} and id not in (select id from club.page_versions where path = ${path} order by id desc limit 50)`;
+    return version + 1;
+  });
+  if (next === null) return { error: clash };
+  await log(user.name, `Published ${nameOfPage(path, page)}`);
+  refresh();
+  return { done: "Published. It’s live on the website.", version: next, page };
+}
+
+/** Goes back to the published version. */
+export async function discardDraft(path: string) {
+  await requireArea("content", "edit");
+  if (!isPath(path)) return;
+  await db()`update club.pages set draft = null, version = version + 1, saved_at = now() where path = ${path} and live is not null`;
+  // A built-in page that was never published has nothing saved apart from the draft.
+  await db()`delete from club.pages where path = ${path} and live is null and not removed and ${Boolean(await livePage(path))}`;
+}
+
+const layouts: Record<string, () => ReturnType<typeof make>[]> = {
+  blank: () => [make("hero", { title: "", text: "", top: 112, bottom: 64 })],
+  simple: () => [{ ...fresh("hero"), title: "" }, fresh("text")],
+  event: () => [{ ...fresh("hero"), title: "" }, fresh("details"), { ...fresh("media"), flip: true }, fresh("form")],
+  photos: () => [{ ...fresh("hero"), title: "", photo: blankItem.photo }, fresh("gallery"), fresh("banner")],
+};
+
+export async function createPage(_: Result, form: FormData): Promise<Result> {
+  const user = await requireArea("content", "edit");
+  const kind = text(form, "kind") as PageKind;
+  const title = text(form, "title", 150);
+  if (!Object.hasOwn(folders, kind)) return { error: "Choose what to add." };
+  if (!title) return { error: "Enter a title." };
+  const slug =
+    title
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f’']/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")
+      .slice(0, 70) || "page";
+  const layout = text(form, "layout");
+  const sections =
+    kind === "story"
+      ? [make("leadStory", { title, date: today(), category: "Announcement", height: 620, textSize: "l" }), moreNews()]
+      : kind === "project"
+        ? [make("leadProject", { title, height: 600, textSize: "l", buttons: projectButtons() })]
+        : (Object.hasOwn(layouts, layout) ? layouts[layout] : layouts.blank)().map((section, i) => (i === 0 ? { ...section, title } : section));
+  const page = fitPage({ title, description: "", sections }, kind);
+  for (let n = 1; n < 50; n++) {
+    const name = n === 1 ? slug : `${slug}-${n}`;
+    const path = `${folders[kind]}/${name}`;
+    if ((kind === "page" && reserved.includes(name)) || (await livePage(path))) continue;
+    // An address that was removed before can be used again.
+    const [row] = await db()`
+      insert into club.pages (path, kind, draft, saved_by) values (${path}, ${kind}, ${db().json(page as never)}, ${user.name})
+      on conflict (path) do update set kind = excluded.kind, draft = excluded.draft, live = null, removed = false, version = club.pages.version + 1, saved_at = now(), saved_by = excluded.saved_by where club.pages.removed returning path`;
+    if (row) {
+      await log(user.name, `Started ${title}`);
+      redirect(`/admin/editor?page=${encodeURIComponent(path)}`);
+    }
+  }
+  return { error: "That title is already used. Try another one." };
+}
+
+export async function removePage(form: FormData) {
+  const user = await requireArea("content", "edit");
+  const path = text(form, "path");
+  const kind = isPath(path) ? await kindOf(path) : undefined;
+  if (!kind || builtIn(path)) redirect("/admin/content");
+  const wasLive = Boolean(await livePage(path));
+  if (wasLive)
+    // The row stays as a marker, so a story from the starting content doesn't come back.
+    await db()`insert into club.pages (path, kind, removed, saved_by) values (${path}, ${kind}, true, ${user.name}) on conflict (path) do update set removed = true, live = null, draft = null, version = club.pages.version + 1, saved_by = excluded.saved_by`;
+  else await db()`delete from club.pages where path = ${path}`;
+  await log(user.name, `Removed ${path}`);
+  if (wasLive) refresh();
+  redirect(`/admin/content${kind === "page" ? "" : `?show=${kind === "story" ? "news" : "projects"}`}`);
+}
+
 /* Calendar */
 
 export async function saveEvent(_: Result, form: FormData): Promise<Result> {
@@ -263,4 +389,3 @@ export async function updateUser(_: Result, form: FormData): Promise<Result> {
   revalidatePath("/admin/people");
   return { done: `${done}.` };
 }
-

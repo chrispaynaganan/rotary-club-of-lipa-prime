@@ -27,7 +27,7 @@ const slugify = (text: string) =>
     .replace(/^-|-$/g, "")
     .slice(0, 80);
 
-function cleanText(key: string, text: string) {
+export function cleanText(key: string, text: string) {
   const value = text.slice(0, 20000);
   if (key === "slug") return slugify(value);
   if (key === "href") return /^(\/(?!\/)|#|https?:\/\/|mailto:|tel:)/.test(value.trim()) ? value.trim() : "";
