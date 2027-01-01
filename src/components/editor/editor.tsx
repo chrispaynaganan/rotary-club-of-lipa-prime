@@ -5,7 +5,8 @@ import { fresh, isLead, kinds, nameOfPage, newId, type Page, type PageKind, type
 import { discardDraft, publishPage, removePage, saveDoc, saveDraft } from "@/server/actions";
 import type { Site } from "../sections";
 import { Canvas, type CanvasHandle, type Typing } from "./canvas";
-import { isShared, SectionPanel, SharedPanel, type Link } from "./inspector";
+import { isShared, SectionPanel, SharedPanel, type Link, type Tab } from "./inspector";
+import { Guide, type Step } from "./guide";
 import { Group, Icon, IconButton, panel, TextBox, uiButton, uploadPhoto } from "./kit";
 import { Library } from "./library";
 import { Side, type PageLink } from "./side";
@@ -58,7 +59,23 @@ export function Editor(props: EditorProps) {
   const [small] = useState(() => innerWidth < 1024);
   const [sideOpen, setSideOpen] = useState(!small);
   const [help, setHelp] = useState(false);
-  const [note, setNote] = useState<{ text: string; bad?: boolean } | null>(null);
+  const [tab, setTab] = useState<Tab>("content");
+  // First steps, remembered in this browser until they are done or closed.
+  const [learned, setLearned] = useState<Step[] | null>(() => {
+    try {
+      const saved = localStorage.getItem("club-first-steps");
+      return saved === "closed" ? null : (JSON.parse(saved ?? "[]") as Step[]);
+    } catch {
+      return [];
+    }
+  });
+  const learn = useCallback((step: Step) => setLearned((old) => (old === null || old.includes(step) ? old : [...old, step])), []);
+  useEffect(() => {
+    try {
+      localStorage.setItem("club-first-steps", learned === null ? "closed" : JSON.stringify(learned));
+    } catch {}
+  }, [learned]);
+  const [note, setNote] = useState<{ text: string; bad?: boolean; see?: boolean } | null>(null);
 
   const section = page.sections.find((item) => item.id === chosen?.id);
 
@@ -116,7 +133,7 @@ export function Editor(props: EditorProps) {
 
   useEffect(() => {
     if (!note || note.bad) return;
-    const timer = setTimeout(() => setNote(null), 4000);
+    const timer = setTimeout(() => setNote(null), note.see ? 12000 : 4000);
     return () => clearTimeout(timer);
   }, [note]);
 
@@ -144,7 +161,8 @@ export function Editor(props: EditorProps) {
         setHasDraft(false);
       }
       setState("idle");
-      setNote({ text: "Published. It’s live on the website." });
+      learn("publish");
+      setNote({ text: "Published. Visitors can see it now.", see: true });
     } catch (error) {
       setNote({ text: (error as Error).message || "The page couldn’t be published. Check your connection and try again.", bad: true });
     }
@@ -160,7 +178,13 @@ export function Editor(props: EditorProps) {
     [canEdit, change],
   );
   const onSection = useCallback((id: string, part: Partial<Section>, tag: string) => edit((old) => ({ ...old, sections: old.sections.map((item) => (item.id === id ? { ...item, ...part } : item)) }), tag), [edit]);
-  const onText = useCallback((id: string, at: string, value: string) => edit((old) => ({ ...old, sections: old.sections.map((item) => (item.id === id ? setIn(item, at, value) : item)) }), `${id}.${at}`), [edit]);
+  const onText = useCallback(
+    (id: string, at: string, value: string) => {
+      learn("words");
+      edit((old) => ({ ...old, sections: old.sections.map((item) => (item.id === id ? setIn(item, at, value) : item)) }), `${id}.${at}`);
+    },
+    [edit, learn],
+  );
   const onMove = useCallback(
     (from: number, to: number) => {
       if (to === from || to === from + 1) return;
@@ -172,6 +196,7 @@ export function Editor(props: EditorProps) {
   function choose(next: Chosen, show = false) {
     setChosen(next);
     setTyping(null);
+    if (next?.at) setTab("content");
     if (small && next) setSideOpen(false);
     if (show && next) requestAnimationFrame(() => canvas.current?.show(next.id));
   }
@@ -179,6 +204,7 @@ export function Editor(props: EditorProps) {
     const at = Math.max(firstSpot(page), Math.min(index, page.sections.length));
     edit((old) => ({ ...old, sections: settle(old.sections, old.sections.toSpliced(at, 0, item)) }));
     setAdding(null);
+    learn("section");
     choose({ id: item.id }, true);
   }
   const duplicate = (id: string) => {
@@ -314,7 +340,7 @@ export function Editor(props: EditorProps) {
       <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain select-text">
         <fieldset disabled={!canEdit} className="min-w-0 pb-3">
           {section ? (
-            <SectionPanel key={section.id} section={section} chosen={chosen} links={links} change={(part, tag = "") => onSection(section.id, part, tag && `${section.id}.${tag}`)} />
+            <SectionPanel key={section.id} tab={tab} onTab={setTab} section={section} chosen={chosen} links={links} change={(part, tag = "") => onSection(section.id, part, tag && `${section.id}.${tag}`)} />
           ) : isShared(chosen?.id) ? (
             <SharedPanel key={chosen!.id} id={chosen!.id} draft={draft} onChange={(part, tag) => change((now) => ({ ...now, ...part }), tag)} />
           ) : (
@@ -429,7 +455,10 @@ export function Editor(props: EditorProps) {
             }}
           />
         ) : panels && sideOpen ? (
-          <Side draft={draft} path={path} name={name} pages={pages} chosen={chosen} canEdit={canEdit} onChoose={(next) => choose(next, true)} onMove={onMove} onSection={onSection} onAdd={() => openLibrary()} />
+          <div className="flex max-h-full min-h-0 w-full flex-col gap-2 md:w-62">
+            <Side draft={draft} path={path} name={name} pages={pages} chosen={chosen} canEdit={canEdit} onChoose={(next) => choose(next, true)} onMove={onMove} onSection={onSection} onAdd={() => openLibrary()} />
+            {learned && canEdit && !small && <Guide done={learned} onClose={() => setLearned(null)} />}
+          </div>
         ) : (
           <div className={`${panel} flex p-1`}>
             <IconButton
@@ -481,6 +510,11 @@ export function Editor(props: EditorProps) {
         {note && (
           <div role={note.bad ? "alert" : "status"} className={`rise squircle flex max-w-md items-center gap-3 rounded-xl px-4 py-2 text-white shadow-panel ${note.bad ? "bg-red-900" : "bg-navy"}`}>
             {note.text}
+            {note.see && (
+              <a href={path} target="_blank" rel="noreferrer" className="squircle -mr-1.5 rounded-lg px-2.5 py-1 font-medium text-gold hover:bg-white/12">
+                See it
+              </a>
+            )}
             {note.bad && (
               <button type="button" aria-label="Dismiss" onClick={() => setNote(null)} className="-mr-1.5 grid size-7 place-items-center rounded-md hover:bg-white/15">
                 <Icon name="close" />
@@ -498,6 +532,11 @@ export function Editor(props: EditorProps) {
               </p>
             ))}
             <p className="mt-1 text-slate">On Windows, use Ctrl for ⌘ and Alt for ⌥.</p>
+            {learned === null && canEdit && (
+              <button type="button" onClick={() => setLearned([])} className={`${uiButton()} mt-1 justify-self-start`}>
+                Show the first steps again
+              </button>
+            )}
           </div>
         )}
         <div role="toolbar" aria-label="Canvas tools" className={`${panel} flex items-center gap-0.5 p-1.5`}>
@@ -513,9 +552,27 @@ export function Editor(props: EditorProps) {
             </>
           )}
           {devices.map((item) => (
-            <IconButton key={item.key} icon={item.icon} label={`${item.name} view`} active={device === item.key} onClick={() => setDevice(item.key)} />
+            <IconButton
+              key={item.key}
+              icon={item.icon}
+              label={`${item.name} view`}
+              active={device === item.key}
+              onClick={() => {
+                setDevice(item.key);
+                if (item.key === "phone") learn("phone");
+              }}
+            />
           ))}
-          <IconButton icon="all" label="All three side by side" active={device === "all"} className="max-md:hidden" onClick={() => setDevice("all")} />
+          <IconButton
+            icon="all"
+            label="All three side by side"
+            active={device === "all"}
+            className="max-md:hidden"
+            onClick={() => {
+              setDevice("all");
+              learn("phone");
+            }}
+          />
           <span aria-hidden className="mx-1.5 h-6 w-px bg-black/12" />
           <IconButton icon="minus" label="Zoom out" onClick={() => canvas.current?.zoomBy(0.8)} />
           <button

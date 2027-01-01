@@ -16,7 +16,7 @@ export function Labeled({ label, hint, children, className = "" }: { label: stri
   );
 }
 
-function CopyLink({ path }: { path: string }) {
+export function CopyLink({ path }: { path: string }) {
   const [copied, setCopied] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const [address, setAddress] = useState(path);

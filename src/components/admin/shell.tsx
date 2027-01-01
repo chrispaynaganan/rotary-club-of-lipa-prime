@@ -6,6 +6,7 @@ import { can, type User } from "@/lib/access";
 import { signOut } from "@/server/actions";
 import { pageEntries } from "@/server/pages";
 import { AdminNav, type NavGroup } from "./nav";
+import { ToastProvider } from "./toast";
 
 /** A white panel for one topic. */
 export function Panel({ title, text, action, children, className = "" }: { title?: string; text?: string; action?: ReactNode; children: ReactNode; className?: string }) {
@@ -31,44 +32,36 @@ const top = "squircle flex min-h-10 items-center rounded-xl px-3 text-sm transit
 export async function AdminShell({ user, title, intro, actions, children }: { user: User; title: string; intro?: string; actions?: ReactNode; children: ReactNode }) {
   const content = can(user, "content");
   const form = (key: string) => `/admin/content/${key}`;
+  const calendar = can(user, "calendar");
   const all: (NavGroup & { show: boolean })[] = [
     {
       name: "Website",
       show: true,
       links: [
-        { label: "Overview", href: "/admin", icon: "sections" },
+        { label: "Home", href: "/admin", icon: "sections" },
+        ...(calendar ? ([{ label: "Calendar", href: "/admin/calendar", icon: "calendar" }] as const) : []),
         ...(content
           ? ([
-              { label: "Pages", href: "/admin/content", icon: "pages" },
               { label: "News", href: "/admin/content?show=news", icon: "text" },
               { label: "Projects", href: "/admin/content?show=projects", icon: "photo" },
+              { label: "Pages", href: "/admin/content", icon: "pages" },
             ] as const)
           : []),
       ],
     },
     {
       name: "Club",
-      show: content || can(user, "calendar"),
+      show: true,
       links: [
-        ...(can(user, "calendar") ? ([{ label: "Calendar", href: "/admin/calendar", icon: "calendar" }] as const) : []),
         ...(content
           ? ([
               { label: "Officers", href: form("officers"), icon: "club" },
               { label: "Partners", href: form("partners"), icon: "link" },
-              { label: "Club details", href: form("settings"), icon: "settings" },
-              { label: "Menus", href: form("menus"), icon: "list" },
-              { label: "Contact section", href: form("contact"), icon: "mail" },
-              { label: "Monthly focus", href: form("events"), icon: "history" },
             ] as const)
           : []),
-      ],
-    },
-    {
-      name: "People",
-      show: user.owner || can(user, "insights"),
-      links: [
-        ...(can(user, "insights") ? ([{ label: "Insights", href: "/admin/insights", icon: "chart" }] as const) : []),
-        ...(user.owner ? ([{ label: "Members and access", href: "/admin/people", icon: "people" }] as const) : []),
+        ...(user.owner ? ([{ label: "People", href: "/admin/people", icon: "people" }] as const) : []),
+        ...(can(user, "insights") ? ([{ label: "Visitors", href: "/admin/insights", icon: "chart" }] as const) : []),
+        ...(content ? [{ label: "Settings", href: form("settings"), icon: "settings" as const, also: [form("menus"), form("contact"), form("events")] }] : []),
       ],
     },
   ];
@@ -76,15 +69,16 @@ export async function AdminShell({ user, title, intro, actions, children }: { us
   const pages = content ? await pageEntries() : [];
   const find = [
     ...groups.flatMap((group) => group.links.map((link) => ({ label: link.label, href: link.href, about: docs.find((doc) => form(doc.key) === link.href)?.about ?? group.name }))),
+    ...(content ? docs.filter((doc) => ["menus", "contact", "events"].includes(doc.key)).map((doc) => ({ label: doc.name, href: form(doc.key), about: doc.about })) : []),
     ...pages.map((page) => ({ label: page.name, href: `/admin/editor?page=${encodeURIComponent(page.path)}`, about: { page: "Page", story: "News story", project: "Project" }[page.kind] })),
   ];
 
   return (
-    <div className="relative min-h-dvh font-sans lg:px-8 lg:pt-8">
+    <div className="editor-ui relative min-h-dvh font-sans lg:px-8 lg:pt-8">
       <Image src="/backdrop.svg" alt="" fill unoptimized preload className="fixed! -z-10 object-cover" />
       <div className="squircle min-h-dvh bg-desk/88 px-3 pb-3 backdrop-blur-xl lg:min-h-[calc(100dvh-2rem)] lg:rounded-t-3xl">
         <header className="flex h-16 items-center justify-between gap-3 px-2">
-          <Link href="/admin" aria-label="Overview" className="shrink-0">
+          <Link href="/admin" aria-label="Home" className="shrink-0">
             <Image src="/logo.png" alt="" width={947} height={305} className="h-8 w-auto" />
           </Link>
           <div className="flex items-center gap-1">
@@ -117,7 +111,7 @@ export async function AdminShell({ user, title, intro, actions, children }: { us
                 </div>
                 {actions}
               </div>
-              {children}
+              <ToastProvider>{children}</ToastProvider>
             </div>
           </main>
         </div>

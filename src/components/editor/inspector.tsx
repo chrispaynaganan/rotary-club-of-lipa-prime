@@ -8,6 +8,7 @@ import { Amount, Choices, field, Group, Icon, IconButton, LinkBox, Named, PhotoB
 import { moved, newButton, newItem, setIn, shared, type Chosen, type Draft } from "./state";
 
 export type Link = { href: string; name: string };
+export type Tab = "content" | "design";
 type Change = (change: Partial<Section>, tag?: string) => void;
 
 const sizes = [
@@ -141,7 +142,7 @@ function Items({ section, chosen, links, change }: { section: Section; chosen: C
 }
 
 /** Everything that can be changed about one section. Colors are limited to Rotary’s, and type keeps the site’s fonts. */
-export function SectionPanel({ section, chosen, links, change }: { section: Section; chosen: Chosen; links: Link[]; change: Change }) {
+export function SectionPanel({ section, chosen, links, change, tab, onTab }: { section: Section; chosen: Chosen; links: Link[]; change: Change; tab: Tab; onTab: (tab: Tab) => void }) {
   const kind = kinds[section.type];
   const fields = kind.fields;
   const has = (control: (typeof kind.controls)[number]) => kind.controls.includes(control);
@@ -159,199 +160,225 @@ export function SectionPanel({ section, chosen, links, change }: { section: Sect
 
   return (
     <div key={section.id}>
-      {kind.source && (
-        <Group title="Where this comes from">
-          <p className="text-slate">The list itself is kept in {kind.source.name}, so it stays the same on every page.</p>
-          <a href={kind.source.href} target="_blank" rel="noreferrer" className={`${uiButton()} justify-self-start`}>
-            Edit {kind.source.name.toLowerCase()}
-          </a>
-        </Group>
-      )}
-      {words && (
-        <Group title="Words">
-          {fields.includes("title") && <TextBox lines label="Heading" value={section.title} onChange={(title) => change({ title }, "title")} />}
-          {lead && fields.includes("note") && <TextBox lines label={noteName} value={section.note} onChange={(note) => change({ note }, "note")} />}
-          {fields.includes("text") && <TextBox lines label={section.type === "quote" ? "Quotation" : "Text"} value={section.text} onChange={(text) => change({ text }, "text")} />}
-          {!lead && fields.includes("note") && <TextBox lines label={noteName} value={section.note} onChange={(note) => change({ note }, "note")} />}
-        </Group>
-      )}
-      {(fields.includes("date") || fields.includes("category")) && (
-        <Group title="Details">
-          {fields.includes("category") && (
-            <Named label={section.type === "leadProject" ? "Area of focus" : "Category"}>
-              <input list="categories" value={section.category} onChange={(event) => change({ category: event.target.value }, "category")} className={field} />
-              <datalist id="categories">
-                {(section.type === "leadProject"
-                  ? [
-                      "Peacebuilding and conflict prevention",
-                      "Disease prevention and treatment",
-                      "Water, sanitation, and hygiene",
-                      "Maternal and child health",
-                      "Basic education and literacy",
-                      "Community economic development",
-                      "Environment",
-                    ]
-                  : ["Announcement", "Service Story", "Fellowship", "Member News"]
-                ).map((name) => (
-                  <option key={name} value={name} />
-                ))}
-              </datalist>
-            </Named>
-          )}
-          <Named label="Date">
-            <input type="date" value={section.date} onChange={(event) => change({ date: event.target.value }, "date")} className={field} />
-          </Named>
-          {fields.includes("place") && <TextBox label="Place" value={section.place} onChange={(place) => change({ place }, "place")} />}
-          {section.type === "leadProject" && <p className="text-slate">A project with a date also appears on the calendar.</p>}
-        </Group>
-      )}
-      {photoGroup}
-      {fields.includes("items") && <Items section={section} chosen={chosen} links={links} change={change} />}
-      {fields.includes("buttons") && <Buttons section={section} chosen={chosen} links={links} change={change} />}
-      {(fields.includes("count") || fields.includes("form") || fields.includes("detail") || fields.includes("card")) && (
-        <Group title="What to show">
-          {fields.includes("form") && (
-            <Choices
-              label="Form"
-              value={section.form}
-              options={[
-                { value: "rsvp", name: "RSVP" },
-                { value: "volunteer", name: "Help" },
-                { value: "contact", name: "Contact" },
-              ]}
-              onChange={(form) => change({ form: String(form) })}
-            />
-          )}
-          {fields.includes("count") && (
-            <>
-              <Toggle label="Show all of them" value={section.count === 0} onChange={(all) => change({ count: all ? 0 : 3 })} />
-              {section.count > 0 && <Amount label="How many" value={section.count} range={[1, 24]} onChange={(count) => change({ count }, "count")} />}
-            </>
-          )}
-          {fields.includes("filter") && <Toggle label="Let visitors filter by category" value={section.filter} onChange={(filter) => change({ filter })} />}
-          {fields.includes("detail") && <Toggle label="Explain each step" value={section.detail} onChange={(detail) => change({ detail })} />}
-          {fields.includes("card") && <Toggle label="Membership card beside the text" value={section.card} onChange={(card) => change({ card })} />}
-        </Group>
-      )}
-
-      <Group title="Layout">
-        {has("align") && (
-          <Choices
-            label="Align"
-            value={section.align}
-            options={[
-              { value: "left", name: "Left", icon: "left" },
-              { value: "center", name: "Center", icon: "center" },
-            ]}
-            onChange={(align) => change({ align: String(align) })}
-          />
-        )}
-        {has("head") && section.align !== "center" && (
-          <Choices
-            label="Heading"
-            value={section.head}
-            options={[
-              { value: "stack", name: "Above" },
-              { value: "side", name: "Beside" },
-            ]}
-            onChange={(head) => change({ head: String(head) })}
-          />
-        )}
-        {has("width") && (
-          <Choices
-            label="Width"
-            value={section.width}
-            options={[
-              { value: "wide", name: "Full" },
-              { value: "medium", name: "Medium" },
-              { value: "narrow", name: "Narrow" },
-            ]}
-            onChange={(width) => change({ width: String(width) })}
-          />
-        )}
-        {has("columns") && <Choices label="Columns" value={section.columns} options={[1, 2, 3, 4].map((n) => ({ value: n, name: String(n) }))} onChange={(columns) => change({ columns: Number(columns) })} />}
-        {has("split") && (
-          <Amount label="Left side" unit="percent" value={leftFlipped ? 100 - section.split : section.split} range={limits.split} onChange={(left) => change({ split: leftFlipped ? 100 - left : left }, "split")} />
-        )}
-        {has("flip") && (
-          <button type="button" className={`${uiButton()} justify-self-start`} onClick={() => change({ flip: !section.flip })}>
-            <Icon name="swap" /> Swap sides
+      <div role="tablist" aria-label="What to change" className="squircle mx-4 mb-1 flex rounded-lg bg-field p-0.5">
+        {(["content", "design"] as const).map((name) => (
+          <button
+            key={name}
+            type="button"
+            role="tab"
+            aria-selected={tab === name}
+            onClick={() => onTab(name)}
+            className="squircle min-h-8 flex-1 rounded-md text-slate transition-colors hover:text-black aria-selected:bg-white aria-selected:font-medium aria-selected:text-black aria-selected:shadow-sm"
+          >
+            {name === "content" ? "Content" : "Design"}
           </button>
-        )}
-        {has("gap") && <Amount label="Gap" unit="pixels" value={section.gap} range={limits.gap} step={4} onChange={(gap) => change({ gap }, "gap")} />}
-        {has("height") && (section.type !== "hero" || onPhoto) && (
-          <Amount
-            label={section.type === "hero" || section.type === "slideshow" ? "Height" : "Photo height"}
-            unit="pixels"
-            value={section.height}
-            range={limits.height}
-            step={10}
-            onChange={(height) => change({ height }, "height")}
-          />
-        )}
-        {has("space") && !onPhoto && (
-          <>
-            <Amount label="Space above" unit="pixels" value={section.top} range={limits.top} step={4} onChange={(top) => change({ top }, "top")} />
-            <Amount label="Space below" unit="pixels" value={section.bottom} range={limits.bottom} step={4} onChange={(bottom) => change({ bottom }, "bottom")} />
-          </>
-        )}
-      </Group>
+        ))}
+      </div>
+      {tab === "content" && (
+        <>
+          {kind.source && (
+            <Group title="Where this comes from">
+              <p className="text-slate">The list itself is kept in {kind.source.name}, so it stays the same on every page.</p>
+              <a href={kind.source.href} target="_blank" rel="noreferrer" className={`${uiButton()} justify-self-start`}>
+                Edit {kind.source.name.toLowerCase()}
+              </a>
+            </Group>
+          )}
+          {words && (
+            <Group title="Words">
+              {fields.includes("title") && <TextBox lines label="Heading" value={section.title} onChange={(title) => change({ title }, "title")} />}
+              {lead && fields.includes("note") && <TextBox lines label={noteName} value={section.note} onChange={(note) => change({ note }, "note")} />}
+              {fields.includes("text") && <TextBox lines label={section.type === "quote" ? "Quotation" : "Text"} value={section.text} onChange={(text) => change({ text }, "text")} />}
+              {!lead && fields.includes("note") && <TextBox lines label={noteName} value={section.note} onChange={(note) => change({ note }, "note")} />}
+            </Group>
+          )}
+          {(fields.includes("date") || fields.includes("category")) && (
+            <Group title="Details">
+              {fields.includes("category") && (
+                <Named label={section.type === "leadProject" ? "Area of focus" : "Category"}>
+                  <input list="categories" value={section.category} onChange={(event) => change({ category: event.target.value }, "category")} className={field} />
+                  <datalist id="categories">
+                    {(section.type === "leadProject"
+                      ? [
+                          "Peacebuilding and conflict prevention",
+                          "Disease prevention and treatment",
+                          "Water, sanitation, and hygiene",
+                          "Maternal and child health",
+                          "Basic education and literacy",
+                          "Community economic development",
+                          "Environment",
+                        ]
+                      : ["Announcement", "Service Story", "Fellowship", "Member News"]
+                    ).map((name) => (
+                      <option key={name} value={name} />
+                    ))}
+                  </datalist>
+                </Named>
+              )}
+              <Named label="Date">
+                <input type="date" value={section.date} onChange={(event) => change({ date: event.target.value }, "date")} className={field} />
+              </Named>
+              {fields.includes("place") && <TextBox label="Place" value={section.place} onChange={(place) => change({ place }, "place")} />}
+              {section.type === "leadProject" && <p className="text-slate">A project with a date also appears on the calendar.</p>}
+            </Group>
+          )}
+          {photoGroup}
+          {fields.includes("items") && <Items section={section} chosen={chosen} links={links} change={change} />}
+          {fields.includes("buttons") && <Buttons section={section} chosen={chosen} links={links} change={change} />}
+          {(fields.includes("count") || fields.includes("form") || fields.includes("detail") || fields.includes("card")) && (
+            <Group title="What to show">
+              {fields.includes("form") && (
+                <Choices
+                  label="Form"
+                  value={section.form}
+                  options={[
+                    { value: "rsvp", name: "RSVP" },
+                    { value: "volunteer", name: "Help" },
+                    { value: "contact", name: "Contact" },
+                  ]}
+                  onChange={(form) => change({ form: String(form) })}
+                />
+              )}
+              {fields.includes("count") && (
+                <>
+                  <Toggle label="Show all of them" value={section.count === 0} onChange={(all) => change({ count: all ? 0 : 3 })} />
+                  {section.count > 0 && <Amount label="How many" value={section.count} range={[1, 24]} onChange={(count) => change({ count }, "count")} />}
+                </>
+              )}
+              {fields.includes("filter") && <Toggle label="Let visitors filter by category" value={section.filter} onChange={(filter) => change({ filter })} />}
+              {fields.includes("detail") && <Toggle label="Explain each step" value={section.detail} onChange={(detail) => change({ detail })} />}
+              {fields.includes("card") && <Toggle label="Membership card beside the text" value={section.card} onChange={(card) => change({ card })} />}
+            </Group>
+          )}
+        </>
+      )}
+      {tab === "design" && (
+        <>
+          <Group title="Layout">
+            {has("align") && (
+              <Choices
+                label="Align"
+                value={section.align}
+                options={[
+                  { value: "left", name: "Left", icon: "left" },
+                  { value: "center", name: "Center", icon: "center" },
+                ]}
+                onChange={(align) => change({ align: String(align) })}
+              />
+            )}
+            {has("head") && section.align !== "center" && (
+              <Choices
+                label="Heading"
+                value={section.head}
+                options={[
+                  { value: "stack", name: "Above" },
+                  { value: "side", name: "Beside" },
+                ]}
+                onChange={(head) => change({ head: String(head) })}
+              />
+            )}
+            {has("width") && (
+              <Choices
+                label="Width"
+                value={section.width}
+                options={[
+                  { value: "wide", name: "Full" },
+                  { value: "medium", name: "Medium" },
+                  { value: "narrow", name: "Narrow" },
+                ]}
+                onChange={(width) => change({ width: String(width) })}
+              />
+            )}
+            {has("columns") && <Choices label="Columns" value={section.columns} options={[1, 2, 3, 4].map((n) => ({ value: n, name: String(n) }))} onChange={(columns) => change({ columns: Number(columns) })} />}
+            {has("split") && (
+              <Amount label="Left side" unit="percent" value={leftFlipped ? 100 - section.split : section.split} range={limits.split} onChange={(left) => change({ split: leftFlipped ? 100 - left : left }, "split")} />
+            )}
+            {has("flip") && (
+              <button type="button" className={`${uiButton()} justify-self-start`} onClick={() => change({ flip: !section.flip })}>
+                <Icon name="swap" /> Swap sides
+              </button>
+            )}
+            {has("gap") && <Amount label="Gap" unit="pixels" value={section.gap} range={limits.gap} step={4} onChange={(gap) => change({ gap }, "gap")} />}
+            {has("height") && (section.type !== "hero" || onPhoto) && (
+              <Amount
+                label={section.type === "hero" || section.type === "slideshow" ? "Height" : "Photo height"}
+                unit="pixels"
+                value={section.height}
+                range={limits.height}
+                step={10}
+                onChange={(height) => change({ height }, "height")}
+              />
+            )}
+            {has("space") && !onPhoto && (
+              <>
+                <Amount label="Space above" unit="pixels" value={section.top} range={limits.top} step={4} onChange={(top) => change({ top }, "top")} />
+                <Amount label="Space below" unit="pixels" value={section.bottom} range={limits.bottom} step={4} onChange={(bottom) => change({ bottom }, "bottom")} />
+              </>
+            )}
+          </Group>
 
-      <Group title="Look">
-        {has("tone") && !onPhoto && (
-          <div className="grid gap-1.5">
-            <div role="group" aria-label="Background" className="flex gap-1.5">
-              {tones
-                .filter((tone) => !kind.lightOnly || (!isDark(tone.key) && tone.key !== "gold"))
-                .map((tone) => (
-                  <button
-                    key={tone.key}
-                    type="button"
-                    title={tone.name}
-                    aria-label={tone.name}
-                    aria-pressed={section.tone === tone.key}
-                    onClick={() => change({ tone: tone.key })}
-                    className={`squircle size-8 rounded-lg border border-black/15 outline-offset-2 outline-azure transition-transform active:scale-95 aria-pressed:outline-2 ${tone.color}`}
-                  />
-                ))}
-            </div>
-            <p className="text-slate">{tones.find((tone) => tone.key === section.tone)?.name} background. Text and buttons adjust to stay readable.</p>
-          </div>
-        )}
-        {has("titleSize") && <Choices label={section.type === "quote" ? "Text size" : "Heading size"} value={section.titleSize} options={sizes} onChange={(titleSize) => change({ titleSize: String(titleSize) })} />}
-        {has("textSize") && <Choices label="Text size" value={section.textSize} options={sizes.slice(0, 3)} onChange={(textSize) => change({ textSize: String(textSize) })} />}
-        {has("shape") && (
-          <Named row label="Photo shape">
-            <select value={section.shape} onChange={(event) => change({ shape: event.target.value })} className={field}>
-              <option value="wide">Wide, 16 by 9</option>
-              <option value="photo">Photo, 4 by 3</option>
-              <option value="square">Square</option>
-              <option value="tall">Tall, 4 by 5</option>
-            </select>
-          </Named>
-        )}
-        {has("round") && <Amount label="Corners" unit="pixels" value={section.round} range={limits.round} onChange={(round) => change({ round }, "round")} />}
-        {has("shade") && section.type !== "hero" && section.type !== "leadProject" && (
-          <Amount label="Photo shade" unit="percent" value={section.shade} range={limits.shade} onChange={(shade) => change({ shade }, "shade")} />
-        )}
-        {has("shade") && (onPhoto || (section.type === "leadProject" && section.photo.src)) && (
-          <Amount label="Photo shade" unit="percent" value={section.shade} range={limits.shade} onChange={(shade) => change({ shade }, "shade")} />
-        )}
-        {has("lines") && <Toggle label="Line above each column" value={section.lines} onChange={(lines) => change({ lines })} />}
-      </Group>
+          <Group title="Look">
+            {has("tone") && !onPhoto && (
+              <div className="grid gap-1.5">
+                <div role="group" aria-label="Background" className="flex gap-1.5">
+                  {tones
+                    .filter((tone) => !kind.lightOnly || (!isDark(tone.key) && tone.key !== "gold"))
+                    .map((tone) => (
+                      <button
+                        key={tone.key}
+                        type="button"
+                        title={tone.name}
+                        aria-label={tone.name}
+                        aria-pressed={section.tone === tone.key}
+                        onClick={() => change({ tone: tone.key })}
+                        className={`squircle size-8 rounded-lg border border-black/15 outline-offset-2 outline-azure transition-transform active:scale-95 aria-pressed:outline-2 ${tone.color}`}
+                      />
+                    ))}
+                </div>
+                <p className="text-slate">{tones.find((tone) => tone.key === section.tone)?.name} background. Text and buttons adjust to stay readable.</p>
+              </div>
+            )}
+            {has("titleSize") && <Choices label={section.type === "quote" ? "Text size" : "Heading size"} value={section.titleSize} options={sizes} onChange={(titleSize) => change({ titleSize: String(titleSize) })} />}
+            {has("textSize") && <Choices label="Text size" value={section.textSize} options={sizes.slice(0, 3)} onChange={(textSize) => change({ textSize: String(textSize) })} />}
+            {has("shape") && (
+              <Named row label="Photo shape">
+                <select value={section.shape} onChange={(event) => change({ shape: event.target.value })} className={field}>
+                  <option value="wide">Wide, 16 by 9</option>
+                  <option value="photo">Photo, 4 by 3</option>
+                  <option value="square">Square</option>
+                  <option value="tall">Tall, 4 by 5</option>
+                </select>
+              </Named>
+            )}
+            {has("round") && <Amount label="Corners" unit="pixels" value={section.round} range={limits.round} onChange={(round) => change({ round }, "round")} />}
+            {has("shade") && section.type !== "hero" && section.type !== "leadProject" && (
+              <Amount label="Photo shade" unit="percent" value={section.shade} range={limits.shade} onChange={(shade) => change({ shade }, "shade")} />
+            )}
+            {has("shade") && (onPhoto || (section.type === "leadProject" && section.photo.src)) && (
+              <Amount label="Photo shade" unit="percent" value={section.shade} range={limits.shade} onChange={(shade) => change({ shade }, "shade")} />
+            )}
+            {has("lines") && <Toggle label="Line above each column" value={section.lines} onChange={(lines) => change({ lines })} />}
+          </Group>
 
-      {!lead && (
-        <Group title="Where it shows">
-          {(["desktop", "tablet", "phone"] as const).map((name) => (
-            <Toggle key={name} label={`On a ${name}`} value={!section.hideOn.includes(name)} onChange={(show) => change({ hideOn: show ? section.hideOn.filter((item) => item !== name) : [...section.hideOn, name] })} />
-          ))}
-          <TextBox
-            label="Name for links, so a button can jump here"
-            value={section.anchor}
-            placeholder="For example: sponsors"
-            onChange={(anchor) => change({ anchor: anchor.toLowerCase().replace(/[^a-z0-9-]+/g, "-") }, "anchor")}
-          />
-        </Group>
+          {!lead && (
+            <Group title="Where it shows">
+              {(["desktop", "tablet", "phone"] as const).map((name) => (
+                <Toggle
+                  key={name}
+                  label={`On a ${name}`}
+                  value={!section.hideOn.includes(name)}
+                  onChange={(show) => change({ hideOn: show ? section.hideOn.filter((item) => item !== name) : [...section.hideOn, name] })}
+                />
+              ))}
+              <TextBox
+                label="Name for links, so a button can jump here"
+                value={section.anchor}
+                placeholder="For example: sponsors"
+                onChange={(anchor) => change({ anchor: anchor.toLowerCase().replace(/[^a-z0-9-]+/g, "-") }, "anchor")}
+              />
+            </Group>
+          )}
+        </>
       )}
     </div>
   );

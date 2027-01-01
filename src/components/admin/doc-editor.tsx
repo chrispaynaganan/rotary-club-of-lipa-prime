@@ -6,9 +6,11 @@ import { builtInPhotos, type DocKey } from "@/content/defaults";
 import { emptyOf, shapes, type Json } from "@/content/fit";
 import { months, weekdays } from "@/lib/dates";
 import { saveDoc, type Result } from "@/server/actions";
-import { control, Labeled, Message } from "../action-form";
-import { uploadPhoto } from "../editor/kit";
+import { control, Labeled } from "../action-form";
+import { Icon, Sortable, uploadPhoto } from "../editor/kit";
+import { moved } from "../editor/state";
 import { buttonClass } from "../ui";
+import { SidePanel } from "./side-panel";
 
 /** Names shown in the editor. Anything missing is written from its key, so "moreTitle" becomes "More title". */
 const names: Record<string, string> = {
@@ -20,8 +22,8 @@ const names: Record<string, string> = {
   slug: "Page address",
   helps: "What they help with",
   intro: "Introduction",
-  weekday: "Meeting day",
-  weeks: "Weeks of the month",
+  weekday: "Which day does the club meet?",
+  weeks: "Which weeks of the month?",
   start: "Start time",
   end: "End time",
   showPreviewNote: "Show the preview note in the footer",
@@ -41,15 +43,14 @@ const names: Record<string, string> = {
   main: "Main menu",
   footer: "Footer menu",
   items: "List",
-  list: "List",
+  list: "Drag to change the order",
 };
 
 const hints: Record<string, string> = {
   href: "A page on this site, such as /contact, or a full address starting with https://",
   alt: "Describe the photo for people who can’t see it.",
   slug: "Leave empty to make it from the title. Changing it breaks links people already shared.",
-  weeks: "For example: 1, 3",
-  weekday: "Once set, regular meetings appear on the calendar.",
+  weekday: "Regular meetings then appear on the calendar by themselves.",
   body: "Leave a blank line between paragraphs.",
   message: "Leave a blank line between paragraphs.",
   headline: "Each line shows on its own line.",
@@ -150,85 +151,133 @@ function PhotoField({ label, value, onChange }: { label: string; value: PhotoVal
   );
 }
 
+const adds: Record<string, string> = { "Main menu": "Add a menu link", "Footer menu": "Add a footer column", Links: "Add a link", Topics: "Add a topic" };
+
 const isPhoto = (value: Json): value is PhotoValue => typeof value === "object" && !Array.isArray(value) && "src" in value && "focus" in value;
 
+const titleOf = (item: Json, i: number) => {
+  const fields = item as Record<string, Json>;
+  return String(fields.title || fields.name || fields.role || fields.label || fields.month || `Item ${i + 1}`);
+};
+
+/** A list to drag into order. One row is open at a time, and removing a row can be undone. */
 function ListField({ label, shape, value, onChange }: { label: string; shape: Json; value: Json[]; onChange: (value: Json[]) => void }) {
   const locked = useContext(Locked);
   const [open, setOpen] = useState<number | null>(null);
-  const small = "min-h-9 px-1 font-sans text-sm underline decoration-black/35 underline-offset-4 disabled:opacity-35";
-
-  function move(from: number, to: number) {
-    const next = [...value];
-    next.splice(to, 0, ...next.splice(from, 1));
-    setOpen(open === from ? to : open);
-    onChange(next);
-  }
+  const [removed, setRemoved] = useState<{ item: Json; at: number } | null>(null);
 
   return (
-    <fieldset>
-      <legend className="mb-3 font-sans text-lg font-medium tracking-tight">{label}</legend>
-      <ul className="border-b border-hairline">
-        {value.length === 0 && <li className="border-t border-hairline py-4 text-slate">Nothing here yet.</li>}
-        {value.map((item, i) => {
-          const fields = item as Record<string, Json>;
-          const title = String(fields.title || fields.name || fields.role || fields.label || fields.month || `Item ${i + 1}`);
-          const extra = fields.role && fields.name ? String(fields.role) : "";
-          return (
-            <li key={i} className="border-t border-hairline">
-              <div className="flex flex-wrap items-center gap-x-4 py-2">
-                <button type="button" aria-expanded={open === i} onClick={() => setOpen(open === i ? null : i)} className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left @max-md:basis-full">
-                  <svg aria-hidden viewBox="0 0 16 16" fill="none" className={`size-3.5 shrink-0 transition-transform ${open === i ? "rotate-90" : ""}`}>
-                    <path d="m6 3 5 5-5 5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                  <span className="truncate">
-                    {title}
-                    {extra && <span className="text-slate">, {extra}</span>}
-                  </span>
-                </button>
-                {!locked && (
-                  <span className="flex gap-3">
-                    <button type="button" className={small} disabled={i === 0} aria-label={`Move ${title} up`} onClick={() => move(i, i - 1)}>
-                      Up
-                    </button>
-                    <button type="button" className={small} disabled={i === value.length - 1} aria-label={`Move ${title} down`} onClick={() => move(i, i + 1)}>
-                      Down
-                    </button>
-                    <button
-                      type="button"
-                      className={small}
-                      aria-label={`Remove ${title}`}
-                      onClick={() => {
-                        setOpen(null);
-                        onChange(value.filter((_, n) => n !== i));
-                      }}
-                    >
-                      Remove
-                    </button>
-                  </span>
+    <fieldset className="min-w-0">
+      <legend className="mb-2 text-base font-semibold tracking-tight">{label}</legend>
+      {value.length === 0 && <p className="squircle rounded-2xl border border-dashed border-black/25 px-4 py-5 text-center text-sm text-slate">Nothing here yet.</p>}
+      <div className={`squircle overflow-hidden rounded-2xl ${value.length ? "border border-hairline" : ""}`}>
+        <Sortable
+          items={value}
+          keyOf={(_, i) => String(i)}
+          disabled={locked || value.length < 2}
+          onMove={(from, to) => {
+            setOpen(null);
+            setRemoved(null);
+            onChange(moved(value, from, to));
+          }}
+        >
+          {(item, i, grip) => {
+            const fields = item as Record<string, Json>;
+            const title = titleOf(item, i);
+            const extra = fields.role && fields.name ? String(fields.role) : "";
+            return (
+              <div className={`group/item ${i ? "border-t border-hairline" : ""} ${open === i ? "bg-azure/4" : "hover:bg-black/3"}`}>
+                <div className="flex min-h-13 items-center gap-1 pr-2 pl-2">
+                  {grip ?? <span className="w-2" />}
+                  <button type="button" aria-expanded={open === i} onClick={() => setOpen(open === i ? null : i)} className="flex min-h-13 min-w-0 flex-1 items-center gap-2 pl-1 text-left">
+                    <span className="min-w-0 flex-1 truncate">
+                      {title}
+                      {extra && <span className="text-slate">, {extra}</span>}
+                    </span>
+                    <Icon name="down" className={`size-4 text-slate transition-transform duration-150 ${open === i ? "rotate-180" : ""}`} />
+                  </button>
+                </div>
+                {open === i && (
+                  <div className="grid grid-cols-1 gap-5 px-4 pt-1 pb-5">
+                    <Fields shape={shape} value={item} onChange={(next) => onChange(value.map((old, n) => (n === i ? next : old)))} />
+                    {!locked && (
+                      <button
+                        type="button"
+                        className="squircle -ml-3 min-h-10 justify-self-start rounded-xl px-3 text-sm text-red-800 hover:bg-red-50"
+                        onClick={() => {
+                          setOpen(null);
+                          setRemoved({ item, at: i });
+                          onChange(value.filter((_, n) => n !== i));
+                        }}
+                      >
+                        Remove {title}
+                      </button>
+                    )}
+                  </div>
                 )}
               </div>
-              {open === i && (
-                <div className="grid gap-5 pt-2 pb-7 sm:pl-6.5">
-                  <Fields shape={shape} value={item} onChange={(next) => onChange(value.map((old, n) => (n === i ? next : old)))} />
-                </div>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+            );
+          }}
+        </Sortable>
+      </div>
+      {removed && (
+        <p role="status" className="squircle mt-2 flex items-center justify-between gap-4 rounded-xl bg-field py-1 pr-1 pl-4 text-sm">
+          <span className="truncate">{titleOf(removed.item, removed.at)} is removed.</span>
+          <button
+            type="button"
+            className="squircle min-h-9 rounded-lg px-3 font-medium text-azure hover:bg-black/5"
+            onClick={() => {
+              onChange(value.toSpliced(removed.at, 0, removed.item));
+              setRemoved(null);
+            }}
+          >
+            Undo
+          </button>
+        </p>
+      )}
       {!locked && (
         <button
           type="button"
-          className={`${buttonClass("line")} mt-4`}
+          className="squircle mt-2 inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-medium text-azure hover:bg-azure/8"
           onClick={() => {
+            setRemoved(null);
             setOpen(value.length);
             onChange([...value, emptyOf(shape)]);
           }}
         >
-          Add to {label.toLowerCase()}
+          <Icon name="plus" /> {adds[label] ?? "Add another"}
         </button>
       )}
     </fieldset>
+  );
+}
+
+/** Ticks for "the 1st and 3rd week", kept as text such as "1, 3". */
+function WeeksField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+  const locked = useContext(Locked);
+  const chosen: string[] = value.match(/[1-5]/g) ?? [];
+  return (
+    <div role="group" aria-label={label}>
+      <span className="mb-1.5 block text-sm font-medium">{label}</span>
+      <div className="flex flex-wrap gap-2">
+        {["1st", "2nd", "3rd", "4th", "5th"].map((name, i) => {
+          const week = String(i + 1);
+          const on = chosen.includes(week);
+          return (
+            <button
+              key={name}
+              type="button"
+              disabled={locked}
+              aria-pressed={on}
+              onClick={() => onChange((on ? chosen.filter((item) => item !== week) : [...chosen, week]).sort().join(", "))}
+              className="squircle min-h-11 min-w-14 rounded-xl border border-black/35 px-3 text-sm aria-pressed:border-azure aria-pressed:bg-azure aria-pressed:text-white"
+            >
+              {name}
+            </button>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 
@@ -244,8 +293,8 @@ export function Fields({ shape, value, onChange }: { shape: Json; value: Json; o
     if (isPhoto(kind)) return <PhotoField key={key} label={label} value={current as PhotoValue} onChange={(photo) => set(photo)} />;
     if (typeof kind === "object") {
       return (
-        <fieldset key={key} className="border-t border-hairline pt-5">
-          <legend className="float-left mb-4 w-full font-sans text-lg font-medium tracking-tight">{label}</legend>
+        <fieldset key={key} id={key} className="scroll-mt-4 border-t border-hairline pt-5">
+          <legend className="float-left mb-4 w-full text-base font-semibold tracking-tight">{label}</legend>
           <div className="clear-both grid gap-5">
             <Fields shape={kind} value={current} onChange={set} />
           </div>
@@ -261,6 +310,7 @@ export function Fields({ shape, value, onChange }: { shape: Json; value: Json; o
       );
     }
     const text = current as string;
+    if (key === "weeks") return <WeeksField key={key} label={label} value={text} onChange={set} />;
     const input = { value: text, disabled: locked, className: control };
     return (
       <Labeled key={key} label={label} hint={hints[key]}>
@@ -292,6 +342,7 @@ export function DocEditor({ doc, only, value: saved, version, canEdit, history }
   const [changed, setChanged] = useState(false);
   const [result, setResult] = useState<Result>({});
   const [busy, start] = useTransition();
+  const [past, setPast] = useState(false);
 
   useEffect(() => {
     if (!changed) return;
@@ -319,38 +370,40 @@ export function DocEditor({ doc, only, value: saved, version, canEdit, history }
 
   return (
     <Locked.Provider value={!canEdit}>
-      <div className="grid gap-12 xl:grid-cols-[1fr_18rem]">
-        <div>
-          <div className="grid gap-7">
-            <Fields shape={shapeFor(doc, only)} value={value} onChange={edit} />
-          </div>
-          {canEdit && (
-            <div className="sticky bottom-0 z-20 mt-10 flex flex-wrap items-center gap-4 border-t border-hairline bg-white py-4">
-              <button type="button" onClick={save} disabled={busy || !changed} className={`${buttonClass()} disabled:opacity-50`}>
-                {busy ? "Saving" : "Save and publish"}
-              </button>
-              <p className="text-sm text-slate">{changed ? "You have changes that aren’t saved." : "No changes to save."}</p>
-              <Message result={result} />
-            </div>
-          )}
-        </div>
-        <aside>
-          <h2 className="font-sans text-lg font-medium tracking-tight">Earlier versions</h2>
-          <ul className="mt-3 border-b border-hairline">
-            {history.map((item) => (
-              <li key={item.id} className="border-t border-hairline py-3 text-sm">
-                {item.label}
-                {canEdit && (
-                  <button type="button" onClick={() => edit(item.value)} className="mt-1 block min-h-9 underline decoration-black/35 underline-offset-4">
-                    Load this version
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
-          {canEdit && <p className="mt-3 text-sm leading-normal text-slate">Loading a version fills the form. Nothing changes on the website until you save.</p>}
-        </aside>
+      <div className="grid max-w-170 grid-cols-1 gap-7">
+        <Fields shape={shapeFor(doc, only)} value={value} onChange={edit} />
       </div>
+      {canEdit && (
+        <div className="sticky bottom-0 z-20 -mx-5 mt-8 -mb-5 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-b-2xl border-t border-hairline bg-white px-5 py-4 md:-mx-6 md:-mb-6 md:px-6">
+          <button type="button" onClick={save} disabled={busy || !changed} className={`${buttonClass()} disabled:opacity-50`}>
+            {busy ? "Saving" : "Save and publish"}
+          </button>
+          <p role="status" className={`text-sm ${result.error ? "text-red-800" : "text-slate"}`}>
+            {result.error ?? (changed ? "Visitors will see your changes after you save." : (result.done ?? "Nothing to save yet."))}
+          </p>
+          <button type="button" onClick={() => setPast(true)} className="squircle ml-auto min-h-10 rounded-xl px-3 text-sm hover:bg-black/5">
+            Earlier versions
+          </button>
+        </div>
+      )}
+      <SidePanel open={past} onClose={() => setPast(false)} title="Earlier versions" text="Choosing one fills the form. Nothing changes on the website until you save.">
+        <ul className="overflow-y-auto px-3 pb-6">
+          {history.map((item) => (
+            <li key={item.id}>
+              <button
+                type="button"
+                onClick={() => {
+                  edit(item.value);
+                  setPast(false);
+                }}
+                className="squircle min-h-12 w-full rounded-xl px-3 text-left text-sm hover:bg-black/4"
+              >
+                {item.label}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </SidePanel>
     </Locked.Provider>
   );
 }

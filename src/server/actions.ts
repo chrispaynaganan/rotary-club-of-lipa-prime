@@ -104,7 +104,7 @@ export async function setPassword(_: Result, form: FormData): Promise<Result> {
   const [link] = await db()`delete from club.links where token = ${sha(token)} and expires_at > now() returning user_id`;
   if (!link) return { error: "This link has expired or was already used. Ask an owner for a new one." };
   const [user] = await db()`update club.users set password = ${hash} where id = ${link.user_id} and active returning id, name`;
-  if (!user) return { error: "This account is switched off. Ask an owner for help." };
+  if (!user) return { error: "This account is paused. Ask an owner for help." };
   await db()`delete from club.sessions where user_id = ${user.id}`;
   await startSession(user.id);
   redirect("/members");
@@ -284,7 +284,7 @@ export async function removePage(form: FormData) {
 
 /* Calendar */
 
-export async function saveEvent(_: Result, form: FormData): Promise<Result> {
+export async function saveEvent(_: Result, form: FormData): Promise<Result & { id?: string }> {
   const user = await requireArea("calendar", "edit");
   const id = text(form, "id");
   const date = text(form, "date");
@@ -318,16 +318,18 @@ export async function saveEvent(_: Result, form: FormData): Promise<Result> {
     saved = (await db()`insert into club.events ${db()(row)} returning id`)[0].id;
   }
   await log(user.name, `${isId(id) ? "Edited" : "Added"} ${title}, ${fullDate(date)}`);
-  redirect(`/admin/calendar?month=${date.slice(0, 7)}&event=${saved}&saved=1`);
+  revalidatePath("/admin/calendar");
+  return { done: "Saved.", id: saved };
 }
 
-export async function deleteEvent(form: FormData) {
+export async function deleteEvent(id: string): Promise<Result> {
   const user = await requireArea("calendar", "edit");
-  const id = text(form, "id");
-  if (!isId(id)) redirect("/admin/calendar");
+  if (typeof id !== "string" || !isId(id)) return { error: "This event was already deleted." };
   const [row] = await db()`delete from club.events where id = ${id} returning title, date::text`;
-  if (row) await log(user.name, `Deleted ${row.title}, ${fullDate(row.date)}`);
-  redirect(`/admin/calendar?month=${row?.date.slice(0, 7) ?? ""}`);
+  if (!row) return { error: "This event was already deleted." };
+  await log(user.name, `Deleted ${row.title}, ${fullDate(row.date)}`);
+  revalidatePath("/admin/calendar");
+  return { done: `${row.title} deleted.` };
 }
 
 /* People: owners only */
@@ -362,7 +364,7 @@ export async function updateUser(_: Result, form: FormData): Promise<Result> {
   if (!person) return { error: "This person was already removed." };
 
   if (what === "link") {
-    if (!person.active) return { error: "Switch the account on first." };
+    if (!person.active) return { error: "Turn the account back on first." };
     return { done: `Send ${person.name} this private link to choose a new password. It works once and expires in 7 days.`, link: await linkFor(id) };
   }
 
@@ -383,7 +385,7 @@ export async function updateUser(_: Result, form: FormData): Promise<Result> {
     return true;
   });
   if (!changed) return { error: "The site needs at least one owner who can sign in. Make someone else an owner first." };
-  const done = { access: "Access updated", off: "Account switched off", on: "Account switched on", remove: "Person removed" }[what];
+  const done = { access: "Saved", off: "Account paused", on: "Account turned back on", remove: "Person removed" }[what];
   if (!done) return { error: "Nothing was changed." };
   await log(owner.name, `${done}: ${person.name}`);
   revalidatePath("/admin/people");

@@ -34,3 +34,13 @@ export const isStaff = (user: User | null) => areas.some((area) => can(user, are
 
 export const ageGroups = ["18 to 24", "25 to 34", "35 to 44", "45 to 54", "55 to 64", "65 and over"];
 export const genders = ["Woman", "Man", "Another identity"];
+
+/** Ready-made answers to "what should this person do?", so nobody has to work out three separate settings. */
+export const roles: { key: string; name: string; about: string; access: Access }[] = [
+  { key: "member", name: "Member", about: "Reads meeting minutes and updates their own details.", access: { content: "none", calendar: "none", insights: "none" } },
+  { key: "calendar", name: "Calendar keeper", about: "Adds meetings, topics, agendas and minutes. Good for the club secretary.", access: { content: "none", calendar: "edit", insights: "none" } },
+  { key: "editor", name: "Website editor", about: "Writes news and changes the pages.", access: { content: "edit", calendar: "none", insights: "none" } },
+  { key: "helper", name: "Full helper", about: "Does all of the above and sees the visitor numbers.", access: { content: "edit", calendar: "edit", insights: "view" } },
+];
+export const roleOf = (owner: boolean, access: Access) => (owner ? "owner" : (roles.find((role) => areas.every(({ key }) => role.access[key] === access[key]))?.key ?? "custom"));
+export const roleName = (owner: boolean, access: Access) => ({ owner: "Owner", custom: "Chosen access" })[roleOf(owner, access)] ?? roles.find((role) => role.key === roleOf(owner, access))!.name;

@@ -5,7 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Icon, type IconName } from "../editor/kit";
 
-export type NavGroup = { name: string; links: { label: string; href: string; icon: IconName }[] };
+export type NavGroup = { name: string; links: { label: string; href: string; icon: IconName; /** Other screens that belong to the same link. */ also?: string[] }[] };
 
 const row =
   "squircle flex min-h-10 items-center gap-3 rounded-xl px-3 text-sm whitespace-nowrap text-black/70 transition-colors hover:bg-black/5 hover:text-black aria-[current]:bg-black/8 aria-[current]:font-medium aria-[current]:text-black lg:min-h-9";
@@ -30,7 +30,8 @@ export function AdminNav({ groups, find }: { groups: NavGroup[]; find: { label: 
     return () => removeEventListener("keydown", open);
   }, []);
 
-  function isCurrent(href: string) {
+  function isCurrent(href: string, also: string[] = []) {
+    if (also.includes(path)) return true;
     const [page, query] = href.split("?");
     if (page !== "/admin/content") return page === "/admin" ? path === page : path.startsWith(page);
     return path === page && (query ? query === `show=${show}` : !show);
@@ -70,14 +71,14 @@ export function AdminNav({ groups, find }: { groups: NavGroup[]; find: { label: 
           {found.length === 0 && <li className="px-3 py-2 text-sm text-slate">Nothing matches that.</li>}
         </ul>
       ) : (
-        <nav aria-label="Admin" className="max-lg:-mx-3 max-lg:mt-2 max-lg:flex max-lg:gap-1 max-lg:overflow-x-auto max-lg:px-3 max-lg:pb-1">
+        <nav aria-label="Admin" className="relative max-lg:-mx-3 max-lg:mt-2 max-lg:flex max-lg:gap-1 max-lg:overflow-x-auto max-lg:px-3 max-lg:pb-1">
           {groups.map((group) => (
             <div key={group.name} className="lg:mt-5">
               <h2 className="px-3 pb-1.5 text-xs font-medium text-slate max-lg:sr-only">{group.name}</h2>
               <ul className="flex gap-1 lg:grid lg:gap-0.5">
                 {group.links.map((link) => (
                   <li key={link.href}>
-                    <Link href={link.href} aria-current={isCurrent(link.href) ? "page" : undefined} className={row}>
+                    <Link href={link.href} aria-current={isCurrent(link.href, link.also) ? "page" : undefined} className={row}>
                       <Icon name={link.icon} className="size-4.5" />
                       {link.label}
                     </Link>

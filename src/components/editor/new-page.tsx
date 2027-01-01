@@ -18,7 +18,7 @@ const layouts = [
 ];
 
 /** Starts a story, a project or a page, then opens it on the canvas. */
-export function NewPage({ kind: start = "story", onCancel }: { kind?: PageKind; onCancel?: () => void }) {
+export function NewPage({ kind: start = "story", only, onCancel }: { kind?: PageKind; /** The kind is already decided. */ only?: boolean; onCancel?: () => void }) {
   const [kind, setKind] = useState<PageKind>(start);
   const [layout, setLayout] = useState("simple");
   const [result, run, busy] = useActionState(createPage, {});
@@ -26,20 +26,22 @@ export function NewPage({ kind: start = "story", onCancel }: { kind?: PageKind; 
     <form action={run} onReset={(event) => event.preventDefault()} className="editor-ui grid gap-5 font-sans text-ui">
       <input type="hidden" name="kind" value={kind} />
       <input type="hidden" name="layout" value={layout} />
-      <div role="group" aria-label="What to add" className="grid grid-cols-3 gap-2">
-        {kinds.map((item) => (
-          <button
-            key={item.key}
-            type="button"
-            aria-pressed={kind === item.key}
-            onClick={() => setKind(item.key)}
-            className="squircle rounded-xl bg-field p-3 text-left ring-azure transition-shadow hover:ring-1 aria-pressed:bg-azure/8 aria-pressed:ring-2"
-          >
-            <span className="block font-medium">{item.name}</span>
-            <span className="mt-0.5 block text-slate">{item.about}</span>
-          </button>
-        ))}
-      </div>
+      {!only && (
+        <div role="group" aria-label="What to add" className="grid grid-cols-3 gap-2">
+          {kinds.map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              aria-pressed={kind === item.key}
+              onClick={() => setKind(item.key)}
+              className="squircle rounded-xl bg-field p-3 text-left ring-azure transition-shadow hover:ring-1 aria-pressed:bg-azure/8 aria-pressed:ring-2"
+            >
+              <span className="block font-medium">{item.name}</span>
+              <span className="mt-0.5 block text-slate">{item.about}</span>
+            </button>
+          ))}
+        </div>
+      )}
       <Named label="Title">
         <input
           name="title"
@@ -76,8 +78,8 @@ export function NewPage({ kind: start = "story", onCancel }: { kind?: PageKind; 
             Cancel
           </button>
         )}
-        <button type="submit" disabled={busy} className={uiButton("main")}>
-          {busy ? "Starting" : "Start"}
+        <button type="submit" disabled={busy} className={`${uiButton("main")} ${only ? "min-h-11 w-full" : ""}`}>
+          {busy ? "Opening the page" : "Start writing"}
         </button>
       </div>
     </form>

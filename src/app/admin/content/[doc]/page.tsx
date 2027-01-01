@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DocEditor } from "@/components/admin/doc-editor";
 import { AdminShell, Panel } from "@/components/admin/shell";
@@ -7,6 +8,9 @@ import { fitDoc, type Json } from "@/content/fit";
 import { can } from "@/lib/access";
 import { requireArea } from "@/server/auth";
 import { db } from "@/server/db";
+
+/** Set once and rarely touched, so they share one place in the sidebar. */
+const settings = ["settings", "menus", "contact", "events"];
 
 const when = new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", dateStyle: "medium", timeStyle: "short" });
 
@@ -23,14 +27,28 @@ export default async function EditDoc({ params }: { params: Promise<{ doc: strin
   return (
     <AdminShell
       user={user}
-      title={doc.name}
-      intro={doc.about}
+      title={settings.includes(key) ? "Settings" : doc.name}
+      intro={settings.includes(key) ? "Things you set once and rarely change." : doc.about}
       actions={
         <ButtonLink variant="line" href={doc.path}>
           View on the website
         </ButtonLink>
       }
     >
+      {settings.includes(key) && (
+        <nav aria-label="Settings" className="mb-4 flex gap-1 overflow-x-auto">
+          {settings.map((item) => (
+            <Link
+              key={item}
+              href={`/admin/content/${item}`}
+              aria-current={item === key ? "page" : undefined}
+              className="squircle grid min-h-10 shrink-0 place-items-center rounded-xl px-4 text-sm text-black/70 hover:bg-black/5 aria-[current]:bg-white aria-[current]:font-medium aria-[current]:text-black aria-[current]:shadow-sm"
+            >
+              {docs.find((entry) => entry.key === item)!.name}
+            </Link>
+          ))}
+        </nav>
+      )}
       <Panel>
         <DocEditor
           key={doc.key}

@@ -1,28 +1,21 @@
 "use client";
 
-import { useRef } from "react";
+import { useState } from "react";
 import type { PageKind } from "@/content/sections";
 import { NewPage } from "../editor/new-page";
 import { buttonClass } from "../ui";
+import { SidePanel } from "./side-panel";
 
-export function NewButton({ kind, label }: { kind: PageKind; label: string }) {
-  const dialog = useRef<HTMLDialogElement>(null);
+export function NewButton({ kind, label, start }: { kind: PageKind; label: string; start: boolean }) {
+  const [open, setOpen] = useState(start);
   return (
     <>
-      <button type="button" onClick={() => dialog.current?.showModal()} className={buttonClass()}>
+      <button type="button" onClick={() => setOpen(true)} className={buttonClass()}>
         {label}
       </button>
-      <dialog
-        ref={dialog}
-        aria-label={label}
-        onClick={(event) => event.target === event.currentTarget && dialog.current?.close()}
-        className="popup squircle m-auto w-[calc(100%-2rem)] max-w-lg rounded-2xl bg-white shadow-panel"
-      >
-        <div className="p-6">
-          <h2 className="mb-4 text-lg font-semibold tracking-tight">Add to the website</h2>
-          <NewPage kind={kind} onCancel={() => dialog.current?.close()} />
-        </div>
-      </dialog>
+      <SidePanel open={open} onClose={() => setOpen(false)} title={label} text="Give it a title. You write the rest on the page itself.">
+        <div className="overflow-y-auto px-6 pt-1 pb-6">{open && <NewPage kind={kind} only />}</div>
+      </SidePanel>
     </>
   );
 }

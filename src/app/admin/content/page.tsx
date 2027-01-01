@@ -33,8 +33,8 @@ function Thumbnail({ entry, site }: { entry: PageEntry; site: Site }) {
   );
 }
 
-export default async function ContentList({ searchParams }: { searchParams: Promise<{ show?: string | string[] }> }) {
-  const { show } = await searchParams;
+export default async function ContentList({ searchParams }: { searchParams: Promise<{ show?: string | string[]; add?: string }> }) {
+  const { show, add } = await searchParams;
   const user = await requireArea("content");
   const kind = show === "news" ? "story" : show === "projects" ? "project" : "page";
   const view = views[kind];
@@ -46,7 +46,7 @@ export default async function ContentList({ searchParams }: { searchParams: Prom
       user={user}
       title={view.title}
       intro={can(user, "content", "edit") ? view.intro : "You can look at everything here. Ask an owner if you need to edit."}
-      actions={can(user, "content", "edit") && <NewButton kind={kind} label={view.add} />}
+      actions={can(user, "content", "edit") && <NewButton key={kind} kind={kind} label={view.add} start={add === "1"} />}
     >
       <ul className="grid gap-x-5 gap-y-7 sm:grid-cols-2 xl:grid-cols-3">
         {entries.map((entry) => (

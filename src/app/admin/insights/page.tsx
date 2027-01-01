@@ -53,7 +53,7 @@ export default async function Insights({ searchParams }: { searchParams: Promise
   ];
 
   return (
-    <AdminShell user={user} title="Insights" intro="Who visits the website and what they read. People who manage the site aren’t counted.">
+    <AdminShell user={user} title="Visitors" intro="Who visits the website and what they read. People who manage the site aren’t counted.">
       <nav aria-label="Time period" className="mb-8 flex flex-wrap gap-2.5">
         {ranges.map((item) => (
           <Link

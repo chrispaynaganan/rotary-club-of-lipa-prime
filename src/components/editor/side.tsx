@@ -113,7 +113,7 @@ export function Side({ draft, path, name, pages, chosen, canEdit, onChoose, onMo
     );
   };
   return (
-    <aside aria-label="Pages and sections" className={`${panel} rise flex max-h-full w-full flex-col md:w-62`}>
+    <aside aria-label="Pages and sections" className={`${panel} rise flex min-h-0 w-full flex-col`}>
       <div className="flex items-center gap-1 p-2">
         <Link href="/admin/content" aria-label="Back to the dashboard" title="Back to the dashboard" className="squircle grid size-8 shrink-0 place-items-center rounded-lg hover:bg-black/7">
           <Icon name="back" />
