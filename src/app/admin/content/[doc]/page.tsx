@@ -1,8 +1,6 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DocEditor } from "@/components/admin/doc-editor";
-import { AdminShell } from "@/components/admin/shell";
-import { ButtonLink } from "@/components/ui";
+import { AdminShell, clubTabs, settingsTabs } from "@/components/admin/shell";
 import { defaults, docs } from "@/content/defaults";
 import { fitDoc } from "@/content/fit";
 import { pageLinks } from "@/content/links";
@@ -37,18 +35,9 @@ export default async function EditDoc({ params }: { params: Promise<{ doc: strin
     getDocs(),
   ]);
   const start = defaults[doc.key];
+  const inSettings = settings.includes(key);
   return (
-    <AdminShell
-      user={user}
-      title={settings.includes(key) ? "Settings" : doc.name}
-      intro={settings.includes(key) ? "Things you set once and rarely change." : doc.about}
-      actions={
-        <ButtonLink variant="line" href={doc.path}>
-          View it
-          <span className="sr-only"> on the website</span>
-        </ButtonLink>
-      }
-    >
+    <AdminShell user={user} place={doc.key}>
       <DocEditor
         key={doc.key}
         doc={doc.key}
@@ -61,22 +50,9 @@ export default async function EditDoc({ params }: { params: Promise<{ doc: strin
           ...revisions.map((item) => ({ id: String(item.id), label: `${when.format(item.saved_at)}, ${item.saved_by}`, value: fitDoc(doc.key, item.value) })),
           { id: "start", label: "the original version", value: start },
         ]}
-        tabs={
-          settings.includes(key) && (
-            <nav aria-label="Settings" className="-mx-1 flex max-w-full gap-1 overflow-x-auto p-1">
-              {settings.map((item) => (
-                <Link
-                  key={item}
-                  href={`/admin/content/${item}`}
-                  aria-current={item === key ? "page" : undefined}
-                  className="squircle grid min-h-10 shrink-0 place-items-center rounded-xl px-3 text-sm text-black/70 md:px-4 transition-colors hover:bg-black/5 aria-[current]:bg-white aria-[current]:font-medium aria-[current]:text-black aria-[current]:shadow-sm"
-                >
-                  {docs.find((entry) => entry.key === item)!.name}
-                </Link>
-              ))}
-            </nav>
-          )
-        }
+        title={inSettings ? "Settings" : "Club"}
+        tabs={inSettings ? settingsTabs(user, `/admin/content/${key}`) : clubTabs(user, `/admin/content/${key}`)}
+        path={doc.path}
       />
     </AdminShell>
   );

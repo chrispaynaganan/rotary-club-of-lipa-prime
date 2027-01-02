@@ -75,7 +75,7 @@ export function Floating({
         onClose(true);
         anchor.current?.focus();
       }}
-      className="pill-in squircle fixed inset-auto m-0 overflow-y-auto overscroll-contain rounded-2xl border-0 bg-white p-1.5 font-sans text-sm text-black shadow-panel"
+      className="pill-in squircle fixed inset-auto m-0 overflow-y-auto overscroll-contain rounded-2xl border-0 bg-lift p-1.5 font-sans text-sm text-black shadow-panel"
     >
       {children}
     </div>
@@ -102,10 +102,12 @@ type Props = {
   disabled?: boolean;
   /** Smaller, for a row of filters. The first option means no filter. */
   chip?: boolean;
+  /** No box of its own, for inside another one. */
+  bare?: boolean;
 };
 
 /** One choice from a list: a dropdown, or a combobox once `search` is on. Arrow keys, Enter, Escape and typing all work. */
-export function Pick({ label, value, options, onChange, placeholder = "Choose", search, make, makeLabel, show, help, disabled, chip }: Props) {
+export function Pick({ label, value, options, onChange, placeholder = "Choose", search, make, makeLabel, show, help, disabled, chip, bare }: Props) {
   const id = useId();
   const button = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -195,9 +197,11 @@ export function Pick({ label, value, options, onChange, placeholder = "Choose", 
         onClick={() => toggle(!open)}
         onKeyDown={keys}
         className={
-          chip
-            ? `squircle flex min-h-11 w-full items-center gap-2 rounded-xl border px-3 text-left text-sm whitespace-nowrap transition-colors aria-expanded:border-azure aria-expanded:ring-3 aria-expanded:ring-azure/20 ${value ? "border-azure bg-azure/8 font-medium text-azure" : "border-black/20 bg-white text-black hover:border-black/50"}`
-            : "squircle flex min-h-11 w-full items-center gap-2 rounded-xl border border-black/30 bg-white px-3.5 text-left text-base text-black transition-colors hover:border-black/60 disabled:bg-black/4 disabled:text-slate aria-expanded:border-azure aria-expanded:ring-3 aria-expanded:ring-azure/20"
+          bare
+            ? "flex min-h-9 items-center gap-1.5 pr-2.5 pl-3 text-sm whitespace-nowrap text-slate transition-colors hover:text-black aria-expanded:text-black"
+            : chip
+              ? `squircle flex min-h-11 w-full items-center gap-2 rounded-xl border px-3 text-left text-sm whitespace-nowrap transition-colors aria-expanded:border-azure aria-expanded:ring-3 aria-expanded:ring-azure/20 ${value ? "border-azure bg-azure/8 font-medium text-azure" : "border-black/20 bg-white text-black hover:border-black/50"}`
+              : "squircle flex min-h-11 w-full items-center gap-2 rounded-xl border border-black/30 bg-white px-3.5 text-left text-base text-black transition-colors hover:border-black/60 disabled:bg-black/4 disabled:text-slate aria-expanded:border-azure aria-expanded:ring-3 aria-expanded:ring-azure/20"
         }
       >
         {current?.dot && <span aria-hidden className={`size-2.5 shrink-0 rounded-full ${current.dot}`} />}
@@ -207,7 +211,7 @@ export function Pick({ label, value, options, onChange, placeholder = "Choose", 
       {open && (
         <Floating anchor={button} onClose={() => setOpen(false)} role="presentation">
           {search && (
-            <label className="sticky -top-1.5 z-10 -mx-1.5 -mt-1.5 mb-1 flex min-h-11 items-center gap-2 border-b border-hairline bg-white px-4">
+            <label className="sticky -top-1.5 z-10 -mx-1.5 -mt-1.5 mb-1 flex min-h-11 items-center gap-2 border-b border-hairline bg-lift px-4">
               <Icon name="search" className="size-4 text-slate" />
               <input
                 data-first
@@ -312,7 +316,7 @@ export function Switch({ label, text, value, onChange, disabled }: { label: stri
         <span className="block text-sm text-slate">{text}</span>
       </span>
       <span className="h-7 w-12 shrink-0 rounded-full bg-black/20 p-0.5 transition-colors duration-200 group-hover:bg-black/30 group-aria-checked:bg-azure">
-        <span className="block size-6 rounded-full bg-white shadow-sm transition-transform duration-200 ease-out-strong group-active:scale-90 group-aria-checked:translate-x-5" />
+        <span className="block size-6 rounded-full bg-snow shadow-sm transition-transform duration-200 ease-out-strong group-active:scale-90 group-aria-checked:translate-x-5" />
       </span>
     </button>
   );

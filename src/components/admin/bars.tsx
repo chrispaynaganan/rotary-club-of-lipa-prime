@@ -49,7 +49,7 @@ export function VisitorBars({ bars }: { bars: Bar[] }) {
               onFocus={() => setPicked(i)}
               className="flex h-full min-w-0 flex-1 items-end justify-center px-px"
             >
-              <span className={`w-full max-w-8 rounded-t-sm transition-colors ${i === picked ? "bg-black" : "bg-royal"}`} style={{ height: `${(bar.n / top) * 100}%` }} />
+              <span className={`w-full max-w-8 rounded-t-sm transition-colors ${i === picked ? "bg-black" : "bg-royal dark:bg-azure"}`} style={{ height: `${(bar.n / top) * 100}%` }} />
             </button>
           ))}
         </div>

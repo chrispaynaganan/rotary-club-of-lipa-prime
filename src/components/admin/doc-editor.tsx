@@ -10,6 +10,7 @@ import { moved } from "../editor/state";
 import { buttonClass } from "../ui";
 import { addLook, FooterMenu, MainMenu, StripText, SubscribeText, Topics } from "./boards";
 import { Block, Editable, EditForm, Row, type FormField, type Values } from "./edit";
+import { PageHead, Saving, type Tab } from "./head";
 import { Pick, Switch, TimePick, type Option } from "./pick";
 import { SidePanel } from "./side-panel";
 import { useDoc } from "./use-doc";
@@ -282,7 +283,17 @@ const roles = [
   "Club Learning Facilitator",
 ];
 
+/** Which tile is open. The button that adds one sits at the top of the screen, so this is shared. */
+function useTiles() {
+  const [panel, setPanel] = useState({ open: false, at: -1, round: 0 });
+  return { panel, show: (at: number) => setPanel((old) => ({ open: true, at, round: old.round + 1 })), close: () => setPanel((old) => ({ ...old, open: false })) };
+}
+type Tiles = ReturnType<typeof useTiles>;
+
+const quiet = "squircle grid min-h-10 place-items-center rounded-xl px-2.5 font-medium text-azure transition-colors hover:bg-azure/8";
+
 type PeopleListProps<T> = {
+  tiles: Tiles;
   list: T[];
   onChange: (list: T[], message: string) => void;
   disabled: boolean;
@@ -296,10 +307,8 @@ type PeopleListProps<T> = {
 };
 
 /** Tiles to drag into order. One opens in a side panel, which is also where a new one is filled in. */
-function TileList<T extends Values>({ list, onChange, disabled, fields, blank, noun, nameOf, empty, draw }: PeopleListProps<T>) {
-  const [panel, setPanel] = useState({ open: false, at: -1, round: 0 });
-  const show = (at: number) => setPanel((old) => ({ open: true, at, round: old.round + 1 }));
-  const close = () => setPanel((old) => ({ ...old, open: false }));
+function TileList<T extends Values>({ list, onChange, disabled, fields, blank, noun, nameOf, empty, draw, tiles }: PeopleListProps<T>) {
+  const { panel, show, close } = tiles;
   const item = list[panel.at];
   return (
     <section aria-label={`${noun}s`}>
@@ -331,12 +340,6 @@ function TileList<T extends Values>({ list, onChange, disabled, fields, blank, n
           </div>
         )}
       </Sortable>
-      {!disabled && (
-        <button type="button" onClick={() => show(-1)} className={`${buttonClass()} mt-4 gap-2`}>
-          <Icon name="plus" />
-          Add {noun === "officer" ? "an officer" : "a partner"}
-        </button>
-      )}
       <SidePanel guard open={panel.open} onClose={close} title={item ? nameOf(item) : `New ${noun}`}>
         <EditForm
           key={panel.round}
@@ -362,8 +365,9 @@ function TileList<T extends Values>({ list, onChange, disabled, fields, blank, n
 }
 
 type Officer = Content["officers"]["list"][number];
-const OfficersScreen = ({ value, save, disabled }: Screen<"officers">) => (
+const OfficersScreen = ({ value, save, disabled, tiles }: Screen<"officers"> & { tiles: Tiles }) => (
   <TileList<Officer>
+    tiles={tiles}
     list={value.list}
     onChange={(list, message) => save({ list }, message)}
     disabled={disabled}
@@ -393,8 +397,9 @@ const OfficersScreen = ({ value, save, disabled }: Screen<"officers">) => (
 );
 
 type Partner = Content["partners"]["list"][number];
-const PartnersScreen = ({ value, save, disabled, links }: Screen<"partners"> & { links: PageLink[] }) => (
+const PartnersScreen = ({ value, save, disabled, links, tiles }: Screen<"partners"> & { links: PageLink[]; tiles: Tiles }) => (
   <TileList<Partner>
+    tiles={tiles}
     list={value.list}
     onChange={(list, message) => save({ list }, message)}
     disabled={disabled}
@@ -424,13 +429,16 @@ type Props<K extends DocKey> = {
   history: { id: string; label: string; value: Content[K] }[];
   links: PageLink[];
   today: string;
-  /** The Settings tabs, shown beside the saving note. */
-  tabs?: ReactNode;
+  title: string;
+  tabs: Tab[];
+  /** Where it shows on the website. */
+  path: string;
 };
 
-export function DocEditor<K extends DocKey>({ doc, value: saved, version, canEdit, history, links, today, tabs }: Props<K>) {
+export function DocEditor<K extends DocKey>({ doc, value: saved, version, canEdit, history, links, today, title, tabs, path }: Props<K>) {
   const { value, save, busy } = useDoc(doc, saved, version);
   const [past, setPast] = useState(false);
+  const tiles = useTiles();
   const disabled = !canEdit;
   const of = <T extends DocKey>() => ({ value: value as unknown as Content[T], save: save as unknown as Save<T>, disabled });
   const menus = of<"menus">();
@@ -438,23 +446,37 @@ export function DocEditor<K extends DocKey>({ doc, value: saved, version, canEdi
 
   return (
     <>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        {tabs}
-        {canEdit ? (
-          <p className="ml-auto flex items-center gap-1 text-sm text-slate max-md:mx-auto">
-            <span aria-live="polite">{busy ? "Saving" : "Changes save by themselves."}</span>
-            <button type="button" onClick={() => setPast(true)} className="squircle min-h-10 rounded-xl px-2.5 text-black underline decoration-black/30 underline-offset-4 hover:decoration-black">
-              Earlier versions
+      <PageHead
+        title={title}
+        tabs={tabs}
+        action={
+          canEdit &&
+          (doc === "officers" || doc === "partners") && (
+            <button type="button" onClick={() => tiles.show(-1)} className={buttonClass()}>
+              {doc === "officers" ? "Add an officer" : "Add a partner"}
             </button>
-          </p>
+          )
+        }
+      >
+        {canEdit ? (
+          <Saving kind="live" busy={busy}>
+            <span className="-my-2.5 flex">
+              <a href={path} target="_blank" rel="noreferrer" className={quiet}>
+                See it on the website
+              </a>
+              <button type="button" onClick={() => setPast(true)} className={quiet}>
+                Earlier versions
+              </button>
+            </span>
+          </Saving>
         ) : (
           <p className="text-sm text-slate">You can read this but not change it.</p>
         )}
-      </div>
+      </PageHead>
 
       {doc === "settings" && <ClubScreen {...of<"settings">()} today={today} />}
-      {doc === "officers" && <OfficersScreen {...of<"officers">()} />}
-      {doc === "partners" && <PartnersScreen {...of<"partners">()} links={links} />}
+      {doc === "officers" && <OfficersScreen {...of<"officers">()} tiles={tiles} />}
+      {doc === "partners" && <PartnersScreen {...of<"partners">()} links={links} tiles={tiles} />}
       {doc === "events" && <FocusScreen {...of<"events">()} today={today} />}
       {doc === "menus" && (
         <div className="@container grid grid-cols-1 gap-4">

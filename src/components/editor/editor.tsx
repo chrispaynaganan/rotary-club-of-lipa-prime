@@ -315,21 +315,17 @@ export function Editor(props: EditorProps) {
   );
 
   const name = nameOfPage(path, kind === "page" ? page : { ...page, title: page.sections[0].title });
-  const status = state === "failed" ? "Not saved" : waiting || state === "saving" ? "Saving" : savedAt ? `Draft saved ${savedAt}` : !isLive ? "Not published yet" : hasDraft ? "Draft, not published" : "Live";
+  const status = state === "failed" ? "Not saved" : waiting || state === "saving" ? "Saving" : !isLive || hasDraft || unsaved ? "Waiting to publish" : "Live now";
   const canPublish = canEdit && !publishing && (hasDraft || unsaved);
   const inspector = panels && (!small || (chosen !== null && !sideOpen)) && adding === null;
   // The canvas centers the page in the space the panels leave free, as they are when the editor opens.
-  const [inset] = useState(() => (small ? { left: 0, right: 0 } : { left: 272, right: 312 }));
+  const [inset] = useState(() => (small ? { left: 0, right: 0 } : { left: 312, right: 312 }));
 
   const settings = (
     <>
       <div className="flex min-h-11 items-center justify-between gap-2 py-1.5 pr-2 pl-4">
         <h2 className="truncate text-sm font-semibold">{section ? kinds[section.type].name : (shared.find((item) => item.id === chosen?.id)?.name ?? "Page settings")}</h2>
-        {chosen ? (
-          <IconButton icon="close" label="Close, and show page settings" onClick={() => choose(null)} />
-        ) : (
-          <span className={`pr-2 text-right ${state === "failed" ? "text-red-800" : "text-slate"}`}>{status}</span>
-        )}
+        {chosen && <IconButton icon="close" label="Close, and show page settings" onClick={() => choose(null)} />}
       </div>
       <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain select-text">
         <fieldset disabled={!canEdit} className="min-w-0 pb-3">
@@ -449,7 +445,7 @@ export function Editor(props: EditorProps) {
             }}
           />
         ) : panels && sideOpen ? (
-          <div className="flex max-h-full min-h-0 w-full flex-col gap-2 md:w-62">
+          <div className="flex max-h-full min-h-0 w-full flex-col gap-2 md:w-72">
             <Side draft={draft} path={path} name={name} pages={pages} chosen={chosen} canEdit={canEdit} onChoose={(next) => choose(next, true)} onMove={onMove} onSection={onSection} onAdd={() => openLibrary()} />
             {learned && canEdit && !small && <Guide done={learned} onClose={() => setLearned(null)} />}
           </div>
@@ -470,20 +466,28 @@ export function Editor(props: EditorProps) {
       {/* Right: publishing and settings */}
       <div className={`pointer-events-none absolute top-3 right-3 flex w-72 flex-col items-end gap-2 *:pointer-events-auto ${small ? "" : "bottom-3"}`}>
         {!(small && (sideOpen || adding !== null)) && (
-          <div className={`${panel} flex items-center gap-1 p-1.5 ${small ? "" : "w-full"}`}>
-            {canEdit ? (
-              <>
-                <IconButton icon="undo" label="Undo" disabled={!canUndo} onClick={undo} />
-                <IconButton icon="redo" label="Redo" disabled={!canRedo} onClick={redo} />
-                <a href={`/preview${path === "/" ? "" : path}`} target="_blank" rel="noreferrer" className={`${uiButton("quiet")} ml-auto px-2`} onClick={() => void store(page)}>
-                  Preview
-                </a>
-                <button type="button" disabled={!canPublish} onClick={publish} className={uiButton("main")}>
-                  {publishing ? "Publishing" : "Publish"}
-                </button>
-              </>
-            ) : (
-              <p className="px-2.5 py-1.5 text-slate">You can look around here. Ask an owner if you need to edit.</p>
+          <div className={`${panel} p-1.5 ${small ? "" : "w-full"}`}>
+            <div className="flex items-center gap-1">
+              {canEdit ? (
+                <>
+                  <IconButton icon="undo" label="Undo" disabled={!canUndo} onClick={undo} />
+                  <IconButton icon="redo" label="Redo" disabled={!canRedo} onClick={redo} />
+                  <a href={`/preview${path === "/" ? "" : path}`} target="_blank" rel="noreferrer" className={`${uiButton("quiet")} ml-auto px-2`} onClick={() => void store(page)}>
+                    Preview
+                  </a>
+                  <button type="button" disabled={!canPublish} onClick={publish} className={uiButton("main")}>
+                    {publishing ? "Publishing" : "Publish"}
+                  </button>
+                </>
+              ) : (
+                <p className="px-2.5 py-1.5 text-slate">You can look around here. Ask an owner if you need to edit.</p>
+              )}
+            </div>
+            {canEdit && (
+              <p role="status" title={savedAt ? `Your draft was saved at ${savedAt}` : undefined} className={`flex items-center gap-1.5 px-2 pt-1.5 pb-1 ${state === "failed" ? "text-red-800" : "text-slate"}`}>
+                <Icon name={status === "Live now" ? "check" : "history"} className={`size-3.5 ${status === "Live now" ? "text-azure" : ""}`} />
+                {status}
+              </p>
             )}
           </div>
         )}
@@ -502,7 +506,7 @@ export function Editor(props: EditorProps) {
       {/* Bottom: tools, screen sizes and zoom */}
       <div className="pointer-events-none absolute inset-x-3 bottom-3 flex flex-col items-center gap-2 *:pointer-events-auto">
         {note && (
-          <div role={note.bad ? "alert" : "status"} className={`rise squircle flex max-w-md items-center gap-3 rounded-xl px-4 py-2 text-white shadow-panel ${note.bad ? "bg-red-900" : "bg-navy"}`}>
+          <div role={note.bad ? "alert" : "status"} className={`rise squircle flex max-w-md items-center gap-3 rounded-xl px-4 py-2 text-white shadow-panel ${note.bad ? "bg-red-900" : "bg-black"}`}>
             {note.text}
             {note.see && (
               <a href={path} target="_blank" rel="noreferrer" className="squircle -mr-1.5 rounded-lg px-2.5 py-1 font-medium text-gold hover:bg-white/12">

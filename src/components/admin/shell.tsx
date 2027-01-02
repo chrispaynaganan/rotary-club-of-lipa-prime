@@ -1,11 +1,13 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
-import { docs } from "@/content/defaults";
 import { can, type User } from "@/lib/access";
 import { signOut } from "@/server/actions";
-import { pageEntries } from "@/server/pages";
-import { AdminNav, type NavGroup } from "./nav";
+import { Icon } from "../editor/kit";
+import type { Tab } from "./head";
+import { Menu } from "./menu";
+import { AdminNav, type NavLink } from "./nav";
+import { SearchArea, SearchField, SearchProvider } from "./search-area";
 import { ToastProvider } from "./toast";
 
 /** A white panel for one topic. */
@@ -26,96 +28,99 @@ export function Panel({ title, text, action, children, className = "" }: { title
   );
 }
 
-const top = "squircle flex min-h-10 items-center rounded-xl px-3 text-sm transition-colors hover:bg-black/6";
+const tabs = (list: { name: string; href: string; show?: boolean }[], current: string): Tab[] => list.filter((item) => item.show !== false).map(({ name, href }) => ({ name, href, current: href === current }));
+const doc = (key: string) => `/admin/content/${key}`;
 
-/** The frame around every admin screen except the page editor, which fills the window. */
-export async function AdminShell({ user, title, intro, actions, children }: { user: User; title: string; intro?: string; actions?: ReactNode; children: ReactNode }) {
+export const websiteTabs = (current: string) =>
+  tabs(
+    [
+      { name: "Pages", href: "/admin/content" },
+      { name: "News", href: "/admin/content?show=news" },
+      { name: "Projects", href: "/admin/content?show=projects" },
+    ],
+    current,
+  );
+export const clubTabs = (user: User, current: string) =>
+  tabs(
+    [
+      { name: "Officers", href: doc("officers"), show: can(user, "content") },
+      { name: "Partners", href: doc("partners"), show: can(user, "content") },
+      { name: "Accounts", href: "/admin/people", show: user.owner },
+    ],
+    current,
+  );
+export const settingsTabs = (user: User, current: string) =>
+  tabs(
+    [
+      { name: "Club details", href: doc("settings") },
+      { name: "Menus", href: doc("menus") },
+      { name: "Contact section", href: doc("contact") },
+      { name: "Monthly focus", href: doc("events") },
+      { name: "What changed", href: "/admin/history", show: user.owner },
+    ],
+    current,
+  );
+
+/** The frame around every admin screen except the page editor, which fills the window. `own` is what the screen searches itself. */
+export function AdminShell({ user, own = "", place = "", children }: { user: User; own?: string; /** Starts a fresh search when it changes. */ place?: string; children: ReactNode }) {
   const content = can(user, "content");
-  const form = (key: string) => `/admin/content/${key}`;
-  const calendar = can(user, "calendar");
-  const all: (NavGroup & { show: boolean })[] = [
-    {
-      name: "Website",
-      show: true,
-      links: [
-        { label: "Home", href: "/admin", icon: "sections" },
-        ...(calendar ? ([{ label: "Calendar", href: "/admin/calendar", icon: "calendar" }] as const) : []),
-        ...(content
-          ? ([
-              { label: "News", href: "/admin/content?show=news", icon: "text" },
-              { label: "Projects", href: "/admin/content?show=projects", icon: "photo" },
-              { label: "Pages", href: "/admin/content", icon: "pages" },
-            ] as const)
-          : []),
-      ],
-    },
-    {
-      name: "Club",
-      show: true,
-      links: [
-        ...(content
-          ? ([
-              { label: "Officers", href: form("officers"), icon: "club" },
-              { label: "Partners", href: form("partners"), icon: "link" },
-            ] as const)
-          : []),
-        ...(user.owner ? ([{ label: "People", href: "/admin/people", icon: "people" }] as const) : []),
-        ...(can(user, "insights") ? ([{ label: "Visitors", href: "/admin/insights", icon: "chart" }] as const) : []),
-        ...(content ? [{ label: "Settings", href: form("settings"), icon: "settings" as const, also: [form("menus"), form("contact"), form("events")] }] : []),
-      ],
-    },
+  const links: (NavLink & { show: boolean })[] = [
+    { label: "Home", href: "/admin", icon: "sections", inside: ["/admin"], show: true },
+    { label: "Calendar", href: "/admin/calendar", icon: "calendar", inside: ["/admin/calendar"], show: can(user, "calendar") },
+    { label: "Website", href: "/admin/content", icon: "pages", inside: ["/admin/content"], show: content },
+    { label: "Club", href: content ? doc("officers") : "/admin/people", icon: "people", inside: [doc("officers"), doc("partners"), "/admin/people"], show: content || user.owner },
+    { label: "Visitors", href: "/admin/insights", icon: "chart", inside: ["/admin/insights"], show: can(user, "insights") },
   ];
-  const groups = all.filter((group) => group.show && group.links.length > 0).map(({ name, links }) => ({ name, links }));
-  const pages = content ? await pageEntries() : [];
-  const find = [
-    ...groups.flatMap((group) => group.links.map((link) => ({ label: link.label, href: link.href, about: docs.find((doc) => form(doc.key) === link.href)?.about ?? group.name }))),
-    ...(content ? docs.filter((doc) => ["menus", "contact", "events"].includes(doc.key)).map((doc) => ({ label: doc.name, href: form(doc.key), about: doc.about })) : []),
-    ...pages.map((page) => ({ label: page.name, href: `/admin/editor?page=${encodeURIComponent(page.path)}`, about: { page: "Page", story: "News story", project: "Project" }[page.kind] })),
-  ];
+  const nav = links.filter((link) => link.show).map(({ label, href, icon, inside }) => ({ label, href, icon, inside }));
+  const types = [...(content ? ["page", "story", "project"] : []), ...(can(user, "calendar") ? ["event"] : []), ...(user.owner ? ["person", "change"] : [])];
 
   return (
-    <div className="editor-ui relative min-h-dvh font-sans lg:px-8 lg:pt-8">
-      <Image src="/backdrop.svg" alt="" fill unoptimized preload className="fixed! -z-10 object-cover" />
-      <div className="squircle min-h-dvh bg-desk/88 px-3 pb-3 backdrop-blur-xl lg:min-h-[calc(100dvh-2rem)] lg:rounded-t-3xl">
-        <header className="flex h-16 items-center justify-between gap-3 px-2">
-          <Link href="/admin" aria-label="Home" className="shrink-0">
-            <Image src="/logo.png" alt="" width={947} height={305} className="h-8 w-auto" />
-          </Link>
-          <div className="flex items-center gap-1">
-            <Link href="/" className={`${top} max-sm:hidden`}>
-              View the website
-            </Link>
-            <Link href="/members" className={top}>
-              {user.name.split(" ")[0]}
-              <span className="sr-only">, my details</span>
-            </Link>
-            <form action={signOut}>
-              <button type="submit" className={top}>
-                Sign out
-              </button>
-            </form>
-          </div>
-        </header>
-        <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-[15.5rem_minmax(0,1fr)]">
-          <div className="squircle rounded-2xl bg-white/55 p-3 lg:sticky lg:top-3 lg:max-h-[calc(100dvh-1.5rem)] lg:overflow-y-auto lg:pb-5">
-            <Suspense>
-              <AdminNav groups={groups} find={find} />
-            </Suspense>
-          </div>
-          <main id="main" className="squircle min-w-0 rounded-2xl bg-white/55 px-4 py-6 md:px-7 lg:min-h-[calc(100dvh-6.75rem)] lg:pt-8 lg:pb-10">
-            <div className="mx-auto max-w-280">
-              <div className="mb-5">
-                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-                  <h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
-                  {actions}
-                </div>
-                {intro && <p className="mt-1.5 max-w-prose text-slate">{intro}</p>}
+    <div className="editor-ui min-h-dvh bg-desk font-sans text-black">
+      <Suspense>
+        <SearchProvider key={`${own}${place}`} own={own} types={types}>
+          <header className="sticky top-0 z-20 bg-desk/92 backdrop-blur-xl max-md:static">
+            <div className="mx-auto flex max-w-368 flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 md:px-8">
+              <Link href="/admin" aria-label="Home" className="shrink-0">
+                <Image src="/logo.png" alt="" width={947} height={305} className="h-8 w-auto dark:hidden" />
+                <Image src="/logo-reversed.png" alt="" width={811} height={169} className="hidden h-8 w-auto dark:block" />
+              </Link>
+              <AdminNav links={nav} />
+              <div className="order-last flex w-full md:order-none md:ml-auto md:max-w-88">
+                <SearchField />
               </div>
-              <ToastProvider>{children}</ToastProvider>
+              <div className="max-md:ml-auto">
+                <Menu
+                  look="squircle flex min-h-10 items-center gap-1.5 rounded-xl pr-2.5 pl-3.5 text-sm font-medium transition-colors hover:bg-black/6 aria-expanded:bg-black/8"
+                  label={
+                    <>
+                      {user.name.split(" ")[0]}
+                      <Icon name="down" className="size-4 text-slate" />
+                    </>
+                  }
+                  items={[
+                    ...(content ? [{ name: "Settings", href: doc("settings"), icon: "settings" as const }] : []),
+                    { name: "My details", href: "/members", icon: "club" as const },
+                    { name: "See the website", href: "/", icon: "eye" as const },
+                  ]}
+                >
+                  <form action={signOut} className="mt-1.5 border-t border-hairline pt-1.5">
+                    <button type="submit" role="menuitem" className="squircle flex min-h-11 w-full items-center gap-3 rounded-xl px-3 transition-colors hover:bg-black/5">
+                      <Icon name="back" className="size-4.5 text-slate" />
+                      Sign out
+                    </button>
+                  </form>
+                </Menu>
+              </div>
             </div>
+          </header>
+          <main id="main" className="mx-auto max-w-368 px-4 pt-4 pb-28 md:px-8 md:pt-5 md:pb-10">
+            <ToastProvider>
+              <SearchArea>{children}</SearchArea>
+            </ToastProvider>
           </main>
-        </div>
-      </div>
+        </SearchProvider>
+      </Suspense>
+      <AdminNav links={nav} bottom />
     </div>
   );
 }

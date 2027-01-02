@@ -47,7 +47,12 @@
 }
 
 @theme {
-  --color-azure: #0067c8;
+  --color-azure: #0062bf;
+  /* These two stay the same in dark mode. */
+  --color-snow: #fff;
+  --color-coal: #000;
+  /* What lies on top: the chosen tab, and cards that open over the page. */
+  --color-lift: #fff;
   --color-desk: #e4e7eb;
   --color-field: #eef0f2;
   --text-ui: 0.8125rem;
@@ -138,8 +143,7 @@
 
 /* Keeps white text readable on any photo without hiding the picture. */
 @utility photo-shade {
-  background-image:
-    linear-gradient(to top, rgb(0 0 0 / 0.72), rgb(0 0 0 / 0) 42%), linear-gradient(to right, rgb(0 0 0 / 0.72), rgb(0 0 0 / 0.5) 45%, rgb(0 0 0 / 0.12) 85%);
+  background-image: linear-gradient(to top, rgb(0 0 0 / 0.72), rgb(0 0 0 / 0) 42%), linear-gradient(to right, rgb(0 0 0 / 0.72), rgb(0 0 0 / 0.5) 45%, rgb(0 0 0 / 0.12) 85%);
 }
 
 /* Section spacing is set for wide screens and shrinks by a third on smaller ones. */
@@ -173,6 +177,18 @@
 }
 
 /* Draws a page at full size, then shrinks it to the width of its box. */
+/* Fills what the window has left under the menu and the month's name, so a whole month shows at once. */
+@utility month-grid {
+  @media (width >= 48rem) {
+    height: max(calc(var(--weeks) * 4.5rem), calc(100dvh - 22.25rem));
+  }
+
+  /* From here on, the kinds of events fit beside the note about saving. */
+  @media (width >= 84rem) {
+    height: max(calc(var(--weeks) * 4.5rem), calc(100dvh - 19rem));
+  }
+}
+
 @utility small-page {
   --page: 1280;
   width: calc(var(--page) * 1px);
@@ -376,7 +392,61 @@
 
 @media (prefers-reduced-transparency: reduce) {
   .panel {
-    background: white !important;
+    background: var(--color-white) !important;
     backdrop-filter: none !important;
   }
+}
+
+/* Dark mode for the dashboard and the editor, following the device. Swapping the values keeps every class as it is. */
+@media (prefers-color-scheme: dark) {
+  .editor-ui {
+    color-scheme: dark;
+    --color-white: #1d2126;
+    --color-black: #f1f3f6;
+    --color-slate: #a5adb9;
+    --color-hairline: #363c45;
+    --color-field: #2a2f36;
+    --color-desk: #111417;
+    --color-azure: #78b6ff;
+    --color-lift: #2c323a;
+    --color-gold-ink: #ffcc66;
+    --color-red-50: #3d2022;
+    --color-red-600: #ff6b64;
+    --color-red-700: #ff8a84;
+    --color-red-800: #ffa49f;
+    --color-red-900: #ffb3ae;
+    --color-green-50: #16301f;
+    --color-green-100: #1d4029;
+    --color-green-800: #8fe0a8;
+    --color-green-900: #a9ecbd;
+    --color-green-950: #c6f5d3;
+    --color-amber-100: #4a3608;
+    --color-amber-950: #ffe3a3;
+    --color-blue-100: #173663;
+    --color-blue-600: #6ea8ff;
+    --color-blue-950: #cfe1ff;
+    --color-pink-100: #561c3a;
+    --color-pink-950: #ffd3e6;
+    --color-violet-100: #38246b;
+    --color-violet-950: #e2d6ff;
+    --color-stone-200: #3d3a36;
+    --color-stone-950: #ece7e0;
+    --ink: var(--color-black);
+    --shadow-panel: 0 0 0 1px rgb(255 255 255 / 0.1), 0 2px 6px rgb(0 0 0 / 0.3), 0 12px 32px rgb(0 0 0 / 0.5);
+  }
+
+  .popup::backdrop {
+    background: rgb(0 0 0 / 0.65);
+  }
+}
+
+/* Small pictures of the website keep the website's own colors. */
+.as-website {
+  color-scheme: light;
+  --color-white: #fff;
+  --color-black: #000;
+  --color-slate: #565d68;
+  --color-hairline: #d2d2d2;
+  --color-gold-ink: #6b4700;
+  --ink: #000;
 }

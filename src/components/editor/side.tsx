@@ -56,7 +56,7 @@ function Pages({ pages, path, canEdit, onClose }: { pages: PageLink[]; path: str
                         className={`${row} hover:bg-black/5 aria-[current]:bg-black/8 aria-[current]:font-medium`}
                       >
                         <span className="truncate">{page.name}</span>
-                        {page.state !== "live" && <span className="ml-auto shrink-0 text-xs text-slate">{page.state === "draft" ? "Draft" : "Edited"}</span>}
+                        {page.state !== "live" && <span className="ml-auto shrink-0 text-xs text-slate">Waiting</span>}
                       </Link>
                     </li>
                   ))}
@@ -105,7 +105,7 @@ export function Side({ draft, path, name, pages, chosen, canEdit, onChoose, onMo
         type="button"
         aria-current={chosen?.id === id ? "true" : undefined}
         onClick={() => onChoose({ id })}
-        className={`${row} pl-6 text-slate hover:bg-black/5 aria-[current]:bg-azure/12 aria-[current]:text-black`}
+        className={`${row} pl-7 text-slate hover:bg-black/5 aria-[current]:bg-azure/12 aria-[current]:text-black`}
       >
         <Icon name={id === "header" ? "list" : "sections"} className="size-3.5" />
         {item.name}
@@ -136,12 +136,12 @@ export function Side({ draft, path, name, pages, chosen, canEdit, onChoose, onMo
             <Sortable items={sections} keyOf={(section) => section.id} fixed={firstSpot(draft.page)} disabled={!canEdit} onMove={onMove}>
               {(section, _, grip) => (
                 <div className={`group/row squircle flex items-center rounded-lg ${chosen?.id === section.id ? "bg-azure/12" : "hover:bg-black/5"}`}>
-                  {grip ?? <span className="w-4 shrink-0" />}
+                  {grip ?? <span className="w-7 shrink-0" />}
                   <button
                     type="button"
                     aria-current={chosen?.id === section.id ? "true" : undefined}
                     onClick={() => onChoose({ id: section.id })}
-                    className={`flex min-h-8 min-w-0 flex-1 items-center gap-2 pr-1 pl-2 text-left ${section.hidden ? "text-slate line-through" : ""}`}
+                    className={`flex min-h-8 min-w-0 flex-1 items-center gap-2 pr-1 text-left ${section.hidden ? "text-slate line-through" : ""}`}
                   >
                     <Icon name={groupIcon[kinds[section.type].group]} className="size-3.5 text-slate" />
                     <span className="truncate">{nameOf(section)}</span>

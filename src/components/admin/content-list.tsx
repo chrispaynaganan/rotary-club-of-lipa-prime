@@ -2,16 +2,19 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { PageKind } from "@/content/sections";
 import { matches, snippet } from "@/lib/search";
 import type { Option } from "./pick";
-import { Filter, Marked, NoMatch, SearchBar, useAddress } from "./search";
+import { Filter, Marked, NoMatch, useAddress } from "./search";
+import { useSearch } from "./search-area";
+
+const open = (path: string) => `/admin/editor?page=${encodeURIComponent(path)}`;
 
 export type Entry = {
   path: string;
   name: string;
-  state: "live" | "changed" | "draft";
+  state: "live" | "waiting";
   about: string;
   text: string;
   /** Category, area of focus, or part of the site. */ group: string;
@@ -21,22 +24,22 @@ export type Entry = {
 };
 
 const words = {
-  page: { many: "pages", search: "Search pages and the words on them", group: "Part of the site", any: "All parts of the site" },
-  story: { many: "stories", search: "Search news by title or text", group: "Kind", any: "All kinds" },
-  project: { many: "projects", search: "Search projects by title, place or text", group: "Area of focus", any: "All areas of focus" },
+  page: { many: "pages", group: "Part of the site", any: "All parts of the site" },
+  story: { many: "stories", group: "Kind", any: "All kinds" },
+  project: { many: "projects", group: "Area of focus", any: "All areas of focus" },
 };
-const states: Record<Entry["state"], string> = { live: "On the website", changed: "Unpublished changes", draft: "Not published" };
+const states: Record<Entry["state"], string> = { live: "Live now", waiting: "Waiting to publish" };
 
 export function ContentList({ kind, entries, today }: { kind: PageKind; entries: Entry[]; today: string }) {
   const router = useRouter();
   const query = useSearchParams();
   const first = (key: string) => query.get(key) ?? "";
-  const [search, setSearch] = useState(first("q"));
+  const { text: search, setText: setSearch, onEnter } = useSearch();
   const [group, setGroup] = useState(first("group"));
   const [state, setState] = useState(first("state"));
   const [time, setTime] = useState(first("time"));
   const [sort, setSort] = useState(first("sort"));
-  useAddress({ q: search, group, state, time, sort });
+  useAddress({ group, state, time, sort });
   const word = words[kind];
 
   const timeOf = (entry: Entry) => (kind === "project" ? (!entry.date ? "none" : entry.date >= today ? "next" : "past") : entry.date.slice(0, 4));
@@ -74,7 +77,11 @@ export function ContentList({ kind, entries, today }: { kind: PageKind; entries:
   // A match in the title is more likely the one you meant.
   if (search.trim() && !sort) shown.sort((a, b) => Number(matches(b.name, search)) - Number(matches(a.name, search)));
   const on = Boolean(search || group || state || time);
-  const open = (path: string) => `/admin/editor?page=${encodeURIComponent(path)}`;
+  const found = on ? shown[0]?.path : undefined;
+  useEffect(() => {
+    onEnter(found ? () => router.push(open(found)) : null);
+    return () => onEnter(null);
+  }, [found, onEnter, router]);
   function clear() {
     setSearch("");
     setGroup("");
@@ -84,8 +91,7 @@ export function ContentList({ kind, entries, today }: { kind: PageKind; entries:
 
   return (
     <>
-      <div className="mb-5 flex flex-col gap-2.5 xl:flex-row xl:items-center">
-        <SearchBar label={word.search} value={search} onChange={setSearch} onEnter={() => on && shown[0] && router.push(open(shown[0].path))} className="xl:flex-1" />
+      <div className="mb-4">
         <div className="-mx-4 flex gap-2 overflow-x-auto px-4 py-1 *:shrink-0 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:p-0">
           {groups.length > 2 && <Filter label={word.group} value={group} options={groups} onChange={setGroup} />}
           <Filter label="Status" value={state} options={options("state", "Any status", (entry) => entry.state, states)} onChange={setState} />
@@ -102,7 +108,7 @@ export function ContentList({ kind, entries, today }: { kind: PageKind; entries:
         )}
       </p>
 
-      <ul className="grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-3 sm:gap-y-5 xl:grid-cols-5">
+      <ul className="grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-3 sm:gap-y-5 lg:grid-cols-5 xl:grid-cols-6">
         {shown.map((entry) => {
           const inside = search.trim() && !matches(`${entry.name} ${entry.about}`, search) ? snippet(entry.text, search) : "";
           return (
@@ -113,8 +119,8 @@ export function ContentList({ kind, entries, today }: { kind: PageKind; entries:
                   <Link href={open(entry.path)} className="truncate font-medium after:absolute after:inset-0">
                     <Marked text={entry.name} search={search} />
                   </Link>
-                  {entry.state !== "live" && <span className="squircle shrink-0 rounded-md bg-gold/20 px-1.5 py-0.5 text-xs text-gold-ink">{entry.state === "draft" ? "Not published" : "Changed"}</span>}
                 </span>
+                {entry.state === "waiting" && <span className="block text-gold-ink">Waiting to publish</span>}
                 <span className={inside ? "line-clamp-2 text-slate" : "block truncate text-slate"}>
                   <Marked text={inside || entry.about} search={search} />
                 </span>

@@ -58,7 +58,17 @@ export const isText = (at = "") => /(^|\.)(title|text|note|label)$/.test(at);
 /** The first place a section may go: after the opening of a story or project. */
 export const firstSpot = (page: Page) => (page.sections[0] && isLead(page.sections[0]) ? 1 : 0);
 
-export const nameOf = (section: Section) => section.title.replace(/\s+/g, " ").trim() || kinds[section.type].name;
+const tidy = (text: string) => text.replace(/\s+/g, " ").trim();
+/** What a section is called in lists: its own words where it has any, so you can tell two lists apart. */
+export const nameOf = (section: Section) =>
+  tidy(section.title) ||
+  section.items
+    .map((item) => tidy(item.title || item.label))
+    .filter(Boolean)
+    .slice(0, 3)
+    .join(", ") ||
+  tidy(section.text).slice(0, 60) ||
+  kinds[section.type].name;
 
 export const devices = [
   { key: "desktop", name: "Desktop", width: 1440, icon: "desktop" },

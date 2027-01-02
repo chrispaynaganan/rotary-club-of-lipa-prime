@@ -21,11 +21,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <Context.Provider value={show}>
       {children}
-      <div role="status" className="pointer-events-none fixed inset-x-4 bottom-5 z-60 flex justify-center">
+      <div role="status" className="pointer-events-none fixed inset-x-4 bottom-5 max-md:bottom-20 z-60 flex justify-center">
         {toast && (
           <div
             key={toast.id}
-            className={`rise squircle pointer-events-auto flex min-h-12 max-w-lg items-center gap-4 rounded-2xl py-2 pr-2 pl-5 font-sans text-sm text-white shadow-panel ${toast.bad ? "bg-red-900" : "bg-navy"}`}
+            className={`rise squircle pointer-events-auto flex min-h-12 max-w-lg items-center gap-4 rounded-2xl py-2 pr-2 pl-5 font-sans text-sm text-white shadow-panel ${toast.bad ? "bg-red-900" : "bg-black"}`}
           >
             <span className="py-1">{toast.text}</span>
             {toast.undo ? (
@@ -35,7 +35,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                   toast.undo?.();
                   setToast(null);
                 }}
-                className="squircle min-h-9 rounded-xl px-4 font-medium text-gold hover:bg-white/10"
+                className="squircle min-h-9 rounded-xl px-4 font-medium text-gold dark:text-gold-deep hover:bg-white/10"
               >
                 Undo
               </button>

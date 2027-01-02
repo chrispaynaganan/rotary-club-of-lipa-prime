@@ -330,7 +330,7 @@ export function SectionPanel({ section, chosen, links, change, tab, onTab }: { s
                         aria-label={tone.name}
                         aria-pressed={section.tone === tone.key}
                         onClick={() => change({ tone: tone.key })}
-                        className={`squircle size-8 rounded-lg border border-black/15 outline-offset-2 outline-azure transition-transform active:scale-95 aria-pressed:outline-2 ${tone.color}`}
+                        className={`as-website squircle size-8 rounded-lg border border-black/15 outline-offset-2 outline-azure transition-transform active:scale-95 aria-pressed:outline-2 ${tone.color}`}
                       />
                     ))}
                 </div>

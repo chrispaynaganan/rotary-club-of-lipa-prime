@@ -1,59 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { pieces } from "@/lib/search";
-import { Icon } from "../editor/kit";
 import { Pick, type Option } from "./pick";
-
-/** The search bar at the top of a tab. Escape empties it, Enter opens the first result. */
-export function SearchBar({ label, value, onChange, onEnter, busy, className = "" }: { label: string; value: string; onChange: (value: string) => void; onEnter?: () => void; busy?: boolean; className?: string }) {
-  const box = useRef<HTMLInputElement>(null);
-  return (
-    <label
-      className={`squircle flex min-h-11 items-center gap-2.5 rounded-xl border border-black/20 bg-white pr-1 pl-3.5 transition-colors hover:border-black/50 focus-within:border-azure focus-within:ring-3 focus-within:ring-azure/20 ${className}`}
-    >
-      <Icon name="search" className={`size-4 shrink-0 ${busy ? "text-azure" : "text-slate"}`} />
-      <input
-        ref={box}
-        type="text"
-        inputMode="search"
-        enterKeyHint="search"
-        role="searchbox"
-        autoComplete="off"
-        aria-label={label}
-        placeholder={label}
-        maxLength={100}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === "Escape" && value) {
-            event.stopPropagation();
-            onChange("");
-          }
-          if (event.key === "Enter") {
-            // Otherwise the same key press would also press the button that gets the focus next.
-            event.preventDefault();
-            onEnter?.();
-          }
-        }}
-        className="min-h-10 min-w-0 flex-1 bg-transparent text-base outline-none! placeholder:text-slate md:text-sm"
-      />
-      {value && (
-        <button
-          type="button"
-          aria-label="Empty the search"
-          onClick={() => {
-            onChange("");
-            box.current?.focus();
-          }}
-          className="squircle grid size-9 shrink-0 place-items-center rounded-lg text-slate transition-colors hover:bg-black/6 hover:text-black"
-        >
-          <Icon name="close" className="size-3.5" />
-        </button>
-      )}
-    </label>
-  );
-}
 
 /** A filter that names itself: it reads "Any status" until something is chosen, then turns blue. The first option means no filter. */
 export const Filter = (props: { label: string; value: string; options: Option[]; onChange: (value: string) => void }) => <Pick {...props} chip />;
@@ -62,7 +11,7 @@ export function Marked({ text, search }: { text: string; search: string }) {
   if (!search.trim()) return text;
   return pieces(text, search).map((piece, i) =>
     piece.hit ? (
-      <mark key={i} className="rounded-xs bg-gold/35 text-inherit">
+      <mark key={i} className="rounded-xs bg-gold/35 text-inherit dark:bg-gold dark:text-coal">
         {piece.text}
       </mark>
     ) : (
@@ -86,15 +35,27 @@ export function NoMatch({ text, onClear }: { text: string; onClear: () => void }
 export function useAddress(values: Record<string, string>) {
   const text = JSON.stringify(values);
   useEffect(() => {
-    const timer = setTimeout(() => {
+    let written = false;
+    const write = () => {
+      if (written) return;
+      written = true;
       const url = new URL(location.href);
       for (const [key, value] of Object.entries(JSON.parse(text) as Record<string, string>)) {
         if (value) url.searchParams.set(key, value);
         else url.searchParams.delete(key);
       }
       if (url.href !== location.href) history.replaceState(null, "", url);
-    }, 250);
-    return () => clearTimeout(timer);
+    };
+    const timer = setTimeout(write, 250);
+    // Writing while another page is on its way would cancel that, so it happens just before someone leaves.
+    const leaving = (event: Event) => (event instanceof KeyboardEvent ? event.key === "Enter" : (event.target as Element).closest?.("a")) && write();
+    addEventListener("click", leaving, true);
+    addEventListener("keydown", leaving, true);
+    return () => {
+      clearTimeout(timer);
+      removeEventListener("click", leaving, true);
+      removeEventListener("keydown", leaving, true);
+    };
   }, [text]);
 }
 

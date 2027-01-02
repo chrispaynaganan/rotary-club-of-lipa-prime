@@ -215,7 +215,7 @@ export function People({ people }: { people: Person[] }) {
               }}
               className="squircle group flex w-full items-center gap-4 rounded-xl px-3 py-3 text-left transition-colors hover:bg-black/4"
             >
-              <span aria-hidden className={`grid size-10 shrink-0 place-items-center rounded-full text-sm font-medium ${item.active ? "bg-royal text-white" : "bg-black/10 text-slate"}`}>
+              <span aria-hidden className={`grid size-10 shrink-0 place-items-center rounded-full text-sm font-medium ${item.active ? "bg-royal text-snow" : "bg-black/10 text-slate"}`}>
                 {initials(item.name)}
               </span>
               <span className="grid min-w-0 flex-1 gap-x-6 md:grid-cols-[1.4fr_1fr_1fr] md:items-center">

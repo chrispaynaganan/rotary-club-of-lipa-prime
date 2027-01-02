@@ -16,7 +16,7 @@ const samples = Object.fromEntries(
 function Sample({ type, site }: { type: string; site: Site }) {
   return (
     <div aria-hidden inert className="squircle @container relative aspect-2/1 overflow-hidden rounded-lg bg-page shadow-sm ring-1 ring-black/10 transition-shadow group-hover/tile:shadow-md group-hover/tile:ring-azure">
-      <div style={{ "--page": 1040 } as CSSProperties} className="small-page absolute top-0 left-0 font-serif text-black">
+      <div style={{ "--page": 1040 } as CSSProperties} className="as-website small-page absolute top-0 left-0 font-serif text-black">
         <SectionView section={samples[type]} site={site} path="/" />
       </div>
     </div>

@@ -76,7 +76,7 @@ export function IconButton({ icon, label, active, className = "", ...props }: { 
   );
 }
 
-const looks = { main: "bg-azure text-white hover:bg-royal", plain: "bg-field hover:bg-black/10", quiet: "hover:bg-black/7" };
+const looks = { main: "bg-gold text-coal hover:bg-gold-deep", plain: "bg-field hover:bg-black/10", quiet: "hover:bg-black/7" };
 export const uiButton = (look: keyof typeof looks = "plain") =>
   `squircle inline-flex min-h-8 items-center justify-center gap-1.5 rounded-lg px-3 font-sans text-ui font-medium whitespace-nowrap transition duration-150 ease-out-strong active:scale-97 disabled:pointer-events-none disabled:opacity-45 ${looks[look]}`;
 
@@ -127,7 +127,7 @@ export function Choices({ label, value, options, onChange }: { label: string; va
             aria-label={option.name}
             aria-pressed={option.value === value}
             onClick={() => onChange(option.value)}
-            className="squircle grid min-h-7 min-w-0 flex-1 place-items-center rounded-md px-1 text-slate transition-colors hover:text-black aria-pressed:bg-white aria-pressed:font-medium aria-pressed:text-black aria-pressed:shadow-sm"
+            className="squircle grid min-h-7 min-w-0 flex-1 place-items-center rounded-md px-1 text-slate transition-colors hover:text-black aria-pressed:bg-lift aria-pressed:font-medium aria-pressed:text-black aria-pressed:shadow-sm"
           >
             {option.icon ? <Icon name={option.icon} /> : option.name}
           </button>
@@ -142,7 +142,7 @@ export function Toggle({ label, value, onChange }: { label: string; value: boole
     <button type="button" role="switch" aria-checked={value} onClick={() => onChange(!value)} className="group flex min-h-8 items-center justify-between gap-3 text-left">
       <span className="text-slate">{label}</span>
       <span className="h-4.5 w-7.5 shrink-0 rounded-full bg-black/25 p-0.5 transition-colors group-aria-checked:bg-azure">
-        <span className="block size-3.5 rounded-full bg-white shadow-sm transition-transform duration-150 ease-out-strong group-aria-checked:translate-x-3" />
+        <span className="block size-3.5 rounded-full bg-snow shadow-sm transition-transform duration-150 ease-out-strong group-aria-checked:translate-x-3" />
       </span>
     </button>
   );
@@ -378,7 +378,7 @@ export function Sortable<T>({
                 type="button"
                 title="Drag to move"
                 aria-label={`Move item ${i + 1} of ${items.length}. Use the arrow keys.`}
-                className="grid h-8 w-4 shrink-0 cursor-grab touch-none place-items-center rounded-sm text-slate/60 transition-colors hover:text-black active:cursor-grabbing"
+                className="grid h-8 w-7 shrink-0 cursor-grab touch-none place-items-center rounded-sm text-slate/60 transition-colors hover:text-black active:cursor-grabbing"
                 onPointerDown={(event) => {
                   event.currentTarget.setPointerCapture(event.pointerId);
                   setDrag({ from: i, to: i });

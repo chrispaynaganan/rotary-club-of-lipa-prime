@@ -151,7 +151,7 @@ export function EditForm({ fields, value: first, onSave, onClose, save = "Save",
       }}
     >
       <div className={tall ? "grid min-h-0 flex-1 auto-rows-max grid-cols-1 gap-5 overflow-y-auto overscroll-contain px-6 pt-1 pb-8" : "grid gap-4 p-3.5"}>{fields.map(row)}</div>
-      <div className={`flex items-center gap-2 ${tall ? "border-t border-hairline px-6 py-4" : "sticky -bottom-1.5 -mx-1.5 -mb-1.5 border-t border-hairline bg-white px-5 py-3"}`}>
+      <div className={`flex items-center gap-2 ${tall ? "border-t border-hairline px-6 py-4" : "sticky -bottom-1.5 -mx-1.5 -mb-1.5 border-t border-hairline bg-lift px-5 py-3"}`}>
         <button type="submit" className={buttonClass()}>
           {save}
         </button>

@@ -1,5 +1,6 @@
 import { AddPerson, People } from "@/components/admin/people";
-import { AdminShell, Panel } from "@/components/admin/shell";
+import { PageHead } from "@/components/admin/head";
+import { AdminShell, clubTabs, Panel } from "@/components/admin/shell";
 import { cleanAccess, requireOwner } from "@/server/auth";
 import { db } from "@/server/db";
 
@@ -10,7 +11,10 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
   const user = await requireOwner();
   const people = await db()`select id, name, email, owner, active, access, password is not null as joined, last_seen from club.users order by owner desc, name`;
   return (
-    <AdminShell user={user} title="People" intro="Choose a person to change what they can do." actions={<AddPerson start={add === "1"} />}>
+    <AdminShell user={user} place="people">
+      <PageHead title="Club" tabs={clubTabs(user, "/admin/people")} action={<AddPerson start={add === "1"} />}>
+        <p className="text-sm text-slate">People who can sign in. Choose one to change what they can do. Officers shown on the website are under Officers.</p>
+      </PageHead>
       <Panel>
         <People
           people={people.map((person) => ({
