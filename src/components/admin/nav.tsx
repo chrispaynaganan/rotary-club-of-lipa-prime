@@ -44,8 +44,8 @@ export function AdminNav({ groups, find }: { groups: NavGroup[]; find: { label: 
         <input
           ref={box}
           type="search"
-          aria-label="Search pages and settings"
-          placeholder="Search"
+          aria-label="Jump to a page or setting"
+          placeholder="Jump to a page"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
           onKeyDown={(event) => {

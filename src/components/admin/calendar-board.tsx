@@ -4,13 +4,15 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { addMonths, clock, fullDate, longDate, monthName, timeRange, weekdays } from "@/lib/dates";
-import { kinds, type ClubEvent } from "@/lib/events";
+import { isMeeting, kinds, missing, type ClubEvent } from "@/lib/events";
 import { deleteEvent, saveEvent } from "@/server/actions";
 import type { EventRow } from "@/server/events";
+import { findEvents, type FoundEvent } from "@/server/find";
 import { control, Labeled } from "../action-form";
 import { Icon } from "../editor/kit";
 import { buttonClass } from "../ui";
 import { TimePick } from "./pick";
+import { Filter, Marked, NoMatch, SearchBar, useFind } from "./search";
 import { PanelBody, SidePanel } from "./side-panel";
 import { useToast } from "./toast";
 
@@ -23,7 +25,6 @@ const looks: Record<string, { pill: string; dot: string; title: string }> = {
   Other: { pill: "bg-stone-200 text-stone-950", dot: "bg-stone-500", title: "" },
 };
 const look = (kind: string) => looks[kind] ?? looks.Other;
-const isMeeting = (kind: string) => /meeting/i.test(kind);
 const VISIBLE = 3;
 
 type Fields = Omit<EventRow, "id"> & { id: string };
@@ -40,6 +41,8 @@ type Props = {
   meeting: { start: string; end: string; venue: string; isSet: boolean };
   /** Opens a new event on this day straight away. */
   start: string;
+  /** Shows this event straight away, when a search result led here. */
+  open: string;
 };
 
 const formOf = (fields: Fields) => {
@@ -51,15 +54,8 @@ const formOf = (fields: Fields) => {
   return form;
 };
 
-/** What an event still needs. The calendar marks it, so nobody has to remember. */
-function missing(event: ClubEvent, today: string) {
-  if (!isMeeting(event.kind)) return "";
-  if (event.date < today) return event.minutes ? "" : "minutes";
-  return event.topic ? "" : "topic";
-}
-
 /** A white card beside the day or event it belongs to, with a pointer. It keeps itself inside the calendar. */
-function Card({ anchor, label, children }: { anchor: string; label: string; children: ReactNode }) {
+function Card({ anchor, fallback, label, children }: { anchor: string; /** Used when an event is folded behind “View more”. */ fallback: string; label: string; children: ReactNode }) {
   const card = useRef<HTMLDivElement>(null);
   const tip = useRef<HTMLSpanElement>(null);
 
@@ -67,7 +63,7 @@ function Card({ anchor, label, children }: { anchor: string; label: string; chil
     const element = card.current!;
     const root = element.parentElement!;
     function place() {
-      const target = root.querySelector<HTMLElement>(anchor);
+      const target = root.querySelector<HTMLElement>(anchor) ?? root.querySelector<HTMLElement>(fallback);
       if (!target) return;
       const box = root.getBoundingClientRect();
       const at = target.getBoundingClientRect();
@@ -86,7 +82,7 @@ function Card({ anchor, label, children }: { anchor: string; label: string; chil
     watch.observe(element);
     watch.observe(root);
     return () => watch.disconnect();
-  }, [anchor]);
+  }, [anchor, fallback]);
 
   useEffect(() => {
     const box = card.current!.getBoundingClientRect();
@@ -132,7 +128,7 @@ function Kinds({ value, onChange }: { value: string; onChange: (kind: string) =>
   );
 }
 
-export function CalendarBoard({ month, days, events, rows, today, canEdit, meeting, start }: Props) {
+export function CalendarBoard({ month, days, events, rows, today, canEdit, meeting, start, open }: Props) {
   const router = useRouter();
   const toast = useToast();
   const blank = (date: string, kind: string = kinds[0]): Fields => ({
@@ -150,10 +146,17 @@ export function CalendarBoard({ month, days, events, rows, today, canEdit, meeti
     minutes_public: false,
     published: true,
   });
-  const [pop, setPop] = useState<Pop>(start && canEdit ? { what: "new", date: start } : null);
+  const [pop, setPop] = useState<Pop>(() => {
+    const event = events.find((item) => item.id === open);
+    return event ? { what: "event", id: event.id, date: event.date } : start && canEdit ? { what: "new", date: start } : null;
+  });
+  const [search, setSearch] = useState("");
+  const [show, setShow] = useState("");
+  const [time, setTime] = useState("next");
+  const [all, setAll] = useState(false);
   const [draft, setDraft] = useState<Fields>(() => blank(start || today));
   const [hidden, setHidden] = useState<string[]>([]);
-  const [picked, setPicked] = useState(today.startsWith(month) ? today : `${month}-01`);
+  const [picked, setPicked] = useState(events.find((item) => item.id === open)?.date ?? (today.startsWith(month) ? today : `${month}-01`));
   const [panel, setPanel] = useState<{ open: boolean; fields: Fields; focus: Focus; round: number }>(() => ({ open: false, fields: blank(today), focus: "title", round: 0 }));
   const [error, setError] = useState("");
   const [busy, run] = useTransition();
@@ -179,6 +182,10 @@ export function CalendarBoard({ month, days, events, rows, today, canEdit, meeti
       removeEventListener("pointerdown", down);
     };
   }, [pop]);
+
+  const text = search.trim();
+  const finding = Boolean(text || show);
+  const { list: found, busy: looking, failed } = useFind(findEvents, [text, show], finding);
 
   const shown = events.filter((event) => !hidden.includes(event.kind));
   const on = (date: string) => shown.filter((event) => event.date === date);
@@ -364,6 +371,110 @@ export function CalendarBoard({ month, days, events, rows, today, canEdit, meeti
   const step = "squircle grid size-10 place-items-center rounded-xl hover:bg-black/6";
   const agenda = on(picked);
 
+  const inTime = (item: FoundEvent, which = time) => !which || (which === "next" ? item.date >= today : item.date < today);
+  const allowed = (found ?? []).filter((item) => !hidden.includes(item.kind));
+  const results = allowed.filter((item) => inTime(item));
+  // The past reads best from the latest back.
+  if (time === "past") results.reverse();
+  const listed = all ? results : results.slice(0, 20);
+  function goTo(item: FoundEvent) {
+    setSearch("");
+    setShow("");
+    if (item.date.startsWith(month) && events.some((entry) => entry.id === item.id)) {
+      setPicked(item.date);
+      setPop({ what: "event", id: item.id, date: item.date });
+    } else router.push(`/admin/calendar?month=${item.date.slice(0, 7)}&open=${encodeURIComponent(item.id)}`, { scroll: false });
+  }
+  const clear = () => {
+    setSearch("");
+    setShow("");
+    setHidden([]);
+  };
+  const resultList = (
+    <section aria-label="Found events" aria-busy={looking} className={`mt-5 transition-opacity ${looking && found ? "opacity-60" : ""}`}>
+      <div role="group" aria-label="When" className="squircle inline-flex gap-0.5 rounded-xl bg-black/6 p-1">
+        {[
+          { key: "next", name: "Coming up" },
+          { key: "past", name: "Past" },
+          { key: "", name: "Any time" },
+        ].map((item) => (
+          <button
+            key={item.key}
+            type="button"
+            aria-pressed={time === item.key}
+            onClick={() => {
+              setTime(item.key);
+              setAll(false);
+            }}
+            className="squircle min-h-9 rounded-lg px-3 text-sm text-black/70 transition-colors hover:text-black aria-pressed:bg-white aria-pressed:font-medium aria-pressed:text-black aria-pressed:shadow-sm"
+          >
+            {item.name} <span className="font-normal text-slate tabular-nums">{allowed.filter((entry) => inTime(entry, item.key)).length}</span>
+          </button>
+        ))}
+      </div>
+      <div className="mt-4">
+        {failed && !looking ? (
+          <p role="alert" className="text-sm text-red-800">
+            The search didn’t answer. Check your connection, then type again.
+          </p>
+        ) : !found ? (
+          <p className="text-sm text-slate">Searching</p>
+        ) : results.length === 0 ? (
+          !looking && (
+            <NoMatch
+              text={
+                allowed.length
+                  ? `Nothing ${time === "next" ? "coming up" : "in the past"} matches. Look under “Any time”.`
+                  : text
+                    ? `No events match “${text}”.`
+                    : show === "needs"
+                      ? "Every meeting has its topic and minutes."
+                      : "Everything is published."
+              }
+              onClear={clear}
+            />
+          )
+        ) : (
+          <ul>
+            {listed.map((item, i) => (
+              <li key={item.id}>
+                {item.date.slice(0, 7) !== listed[i - 1]?.date.slice(0, 7) && <h3 className={`px-3 pb-1 text-sm font-semibold ${i ? "mt-4" : ""}`}>{monthName(item.date)}</h3>}
+                <button type="button" onClick={() => goTo(item)} className="squircle flex min-h-14 w-full items-center gap-4 rounded-xl px-3 py-2 text-left text-sm transition-colors hover:bg-black/4">
+                  <span className="w-10 shrink-0 text-center">
+                    <span className="block text-xs text-slate">{fullDate(item.date).slice(0, 3)}</span>
+                    <span className="block text-lg leading-tight font-semibold tabular-nums">{Number(item.date.slice(8))}</span>
+                  </span>
+                  <span aria-hidden className={`size-2.5 shrink-0 rounded-full ${look(item.kind).dot}`} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-medium">
+                      <Marked text={item.title} search={text} />
+                    </span>
+                    <span className="line-clamp-1 text-slate">
+                      {[timeRange(item.start, item.end), item.about ? "" : item.kind].filter(Boolean).join(", ")}
+                      {item.about && (
+                        <>
+                          {item.start && ", "}
+                          <Marked text={item.about} search={text} />
+                        </>
+                      )}
+                    </span>
+                    {item.needs && <span className="block text-red-800 sm:hidden">{item.needs === "minutes" ? "Needs minutes" : "Needs a topic"}</span>}
+                  </span>
+                  {item.needs && <span className="shrink-0 text-red-800 max-sm:hidden">{item.needs === "minutes" ? "Needs minutes" : "Needs a topic"}</span>}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {results.length > listed.length && (
+          <button type="button" onClick={() => setAll(true)} className="squircle mt-2 min-h-10 rounded-xl px-3 text-sm font-medium text-azure transition-colors hover:bg-azure/8">
+            Show {results.length - listed.length} more
+          </button>
+        )}
+      </div>
+    </section>
+  );
+
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -383,11 +494,40 @@ export function CalendarBoard({ month, days, events, rows, today, canEdit, meeti
             </Link>
           )}
         </div>
-        {canEdit && (
-          <button type="button" data-day="" onClick={() => create(small ? picked : today.startsWith(month) ? today : `${month}-01`)} className={buttonClass()}>
-            Add an event
-          </button>
-        )}
+        <div className="flex flex-1 flex-wrap justify-end gap-2.5 max-md:basis-full">
+          <SearchBar
+            label="Search every month"
+            value={search}
+            busy={looking}
+            onChange={(next) => {
+              setSearch(next);
+              setAll(false);
+              setPop(null);
+            }}
+            onEnter={() => results[0] && goTo(results[0])}
+            className="min-w-52 flex-1 md:max-w-80"
+          />
+          <Filter
+            label="Show"
+            value={show}
+            options={[
+              { value: "", label: "All events" },
+              { value: "needs", label: "Needs a topic or minutes" },
+              { value: "drafts", label: "Not published" },
+            ]}
+            onChange={(next) => {
+              setShow(next);
+              setAll(false);
+              setTime(next === "needs" ? "" : "next");
+              setPop(null);
+            }}
+          />
+          {canEdit && (
+            <button type="button" data-day="" onClick={() => create(small ? picked : today.startsWith(month) ? today : `${month}-01`)} className={buttonClass()}>
+              Add an event
+            </button>
+          )}
+        </div>
       </div>
 
       <div aria-label="Show or hide kinds of events" role="group" className="-mx-5 mt-4 flex gap-1.5 overflow-x-auto px-5 pb-1 md:mx-0 md:flex-wrap md:px-0">
@@ -403,13 +543,15 @@ export function CalendarBoard({ month, days, events, rows, today, canEdit, meeti
             >
               <span aria-hidden className={`size-2.5 rounded-full ${off ? "bg-black/20" : look(kind).dot}`} />
               {kind}
-              <span className="text-slate tabular-nums">{inMonth(kind)}</span>
+              <span className="text-slate tabular-nums">{finding ? (found ?? []).filter((item) => item.kind === kind && inTime(item)).length : inMonth(kind)}</span>
             </button>
           );
         })}
       </div>
 
-      {!meeting.isSet && canEdit && (
+      {finding && resultList}
+
+      {!finding && !meeting.isSet && canEdit && (
         <p className="squircle mt-4 rounded-2xl bg-gold/12 px-4 py-3 text-sm leading-normal">
           Which day does the club meet?{" "}
           <Link href="/admin/content/settings#meeting" className="font-medium underline underline-offset-4">
@@ -419,7 +561,7 @@ export function CalendarBoard({ month, days, events, rows, today, canEdit, meeti
         </p>
       )}
 
-      <div className="relative mt-4">
+      <div className={finding ? "hidden" : "relative mt-4"}>
         <div aria-hidden className="grid grid-cols-7 text-center text-xs font-medium text-slate md:text-sm">
           {weekdays.map((name) => (
             <span key={name} className="py-2">
@@ -487,6 +629,7 @@ export function CalendarBoard({ month, days, events, rows, today, canEdit, meeti
             key={`${pop.what}${pop.what === "event" ? pop.id : pop.date}`}
             label={heading || event?.title || "Event"}
             anchor={pop.what === "new" ? `[data-day="${pop.date}"]` : pop.what === "more" ? `[data-more="${pop.date}"]` : `[data-event="${pop.id}"]`}
+            fallback={`[data-day="${pop.date}"]`}
           >
             <CardHead title={heading || "Event"} onClose={closePop} />
             {body}
@@ -495,7 +638,7 @@ export function CalendarBoard({ month, days, events, rows, today, canEdit, meeti
       </div>
 
       {/* Phones: the day you tap is listed below the month, and cards come up from the bottom. */}
-      <section aria-label={fullDate(picked)} className="mt-6 md:hidden">
+      <section aria-label={fullDate(picked)} className={finding ? "hidden" : "mt-6 md:hidden"}>
         <h3 className="font-semibold">{fullDate(picked)}</h3>
         <div className="mt-3 grid gap-2">
           {agenda.length ? agenda.map((item) => pill(item, true)) : <p className="text-sm text-slate">Nothing on this day.</p>}
@@ -510,7 +653,7 @@ export function CalendarBoard({ month, days, events, rows, today, canEdit, meeti
         <div className="-mt-3 overflow-y-auto">{small && body}</div>
       </SidePanel>
 
-      <p className="mt-4 text-sm leading-normal text-slate max-md:hidden">
+      <p className={finding ? "hidden" : "mt-4 text-sm leading-normal text-slate max-md:hidden"}>
         {canEdit ? "Click any day to add something, or click an event to open it." : "Click an event to open it."}
         {needy > 0 && (
           <span className="ml-3 inline-flex items-center gap-2">

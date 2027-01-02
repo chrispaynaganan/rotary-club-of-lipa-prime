@@ -17,3 +17,12 @@ export type ClubEvent = {
   locked: boolean;
   href: string;
 };
+
+export const isMeeting = (kind: string) => /meeting/i.test(kind);
+
+/** What an event still needs. The calendar marks it, so nobody has to remember. */
+export function missing(event: ClubEvent, today: string) {
+  if (!isMeeting(event.kind)) return "";
+  if (event.date < today) return event.minutes ? "" : "minutes";
+  return event.topic ? "" : "topic";
+}

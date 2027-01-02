@@ -82,7 +82,7 @@ export function Floating({
   );
 }
 
-export type Option = { value: string; label: string; note?: string; dot?: string };
+export type Option = { value: string; label: string; note?: string; dot?: string; /** How many things this choice would show. */ count?: number };
 
 type Props = {
   label: string;
@@ -100,10 +100,12 @@ type Props = {
   /** What to type when nothing matches. */
   help?: string;
   disabled?: boolean;
+  /** Smaller, for a row of filters. The first option means no filter. */
+  chip?: boolean;
 };
 
 /** One choice from a list: a dropdown, or a combobox once `search` is on. Arrow keys, Enter, Escape and typing all work. */
-export function Pick({ label, value, options, onChange, placeholder = "Choose", search, make, makeLabel, show, help, disabled }: Props) {
+export function Pick({ label, value, options, onChange, placeholder = "Choose", search, make, makeLabel, show, help, disabled, chip }: Props) {
   const id = useId();
   const button = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -192,11 +194,15 @@ export function Pick({ label, value, options, onChange, placeholder = "Choose", 
         disabled={disabled}
         onClick={() => toggle(!open)}
         onKeyDown={keys}
-        className="squircle flex min-h-11 w-full items-center gap-2 rounded-xl border border-black/30 bg-white px-3.5 text-left text-base text-black transition-colors hover:border-black/60 disabled:bg-black/4 disabled:text-slate aria-expanded:border-azure aria-expanded:ring-3 aria-expanded:ring-azure/20"
+        className={
+          chip
+            ? `squircle flex min-h-11 w-full items-center gap-2 rounded-xl border px-3 text-left text-sm whitespace-nowrap transition-colors aria-expanded:border-azure aria-expanded:ring-3 aria-expanded:ring-azure/20 ${value ? "border-azure bg-azure/8 font-medium text-azure" : "border-black/20 bg-white text-black hover:border-black/50"}`
+            : "squircle flex min-h-11 w-full items-center gap-2 rounded-xl border border-black/30 bg-white px-3.5 text-left text-base text-black transition-colors hover:border-black/60 disabled:bg-black/4 disabled:text-slate aria-expanded:border-azure aria-expanded:ring-3 aria-expanded:ring-azure/20"
+        }
       >
         {current?.dot && <span aria-hidden className={`size-2.5 shrink-0 rounded-full ${current.dot}`} />}
         <span className={`min-w-0 truncate flex-1 ${shown ? "" : "text-slate"}`}>{shown || placeholder}</span>
-        <Icon name="down" className={`size-4 transition-transform duration-150 text-slate ${open ? "rotate-180" : ""}`} />
+        <Icon name="down" className={`size-4 transition-transform duration-150 ${chip && value ? "" : "text-slate"} ${open ? "rotate-180" : ""}`} />
       </button>
       {open && (
         <Floating anchor={button} onClose={() => setOpen(false)} role="presentation">
@@ -237,6 +243,7 @@ export function Pick({ label, value, options, onChange, placeholder = "Choose", 
                   {option.label}
                   {option.note && <span className="block text-xs font-normal text-slate">{option.note}</span>}
                 </span>
+                {option.count !== undefined && <span className="text-xs text-slate tabular-nums">{option.count}</span>}
                 {option.value === value && <Icon name="check" className="size-4 text-azure" />}
               </li>
             ))}

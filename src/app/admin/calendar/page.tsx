@@ -12,13 +12,14 @@ export default async function CalendarAdmin({ searchParams }: { searchParams: Pr
   const date = today();
   const month = typeof query.month === "string" && isMonth(query.month) ? query.month : date.slice(0, 7);
   const days = monthGrid(month);
+  const open = typeof query.open === "string" ? query.open : "";
   const [{ settings }, events, rows] = await Promise.all([getContent(), monthEvents(month, { member: true, drafts: true }), eventRows(days[0], days.at(-1)!)]);
   const { start, end, venue, weekday } = settings.meeting;
   return (
     <AdminShell user={user} title="Calendar" intro="Meetings, projects and everything else the club is doing.">
       <Panel>
         <CalendarBoard
-          key={month}
+          key={`${month}${open}`}
           month={month}
           days={days}
           events={events}
@@ -26,6 +27,7 @@ export default async function CalendarAdmin({ searchParams }: { searchParams: Pr
           today={date}
           canEdit={can(user, "calendar", "edit")}
           meeting={{ start, end, venue, isSet: weekday !== "" }}
+          open={open}
           start={query.add === "1" ? date : ""}
         />
       </Panel>

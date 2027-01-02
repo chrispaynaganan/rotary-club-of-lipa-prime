@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { HomeSearch } from "@/components/admin/home-search";
 import { AdminShell, Panel } from "@/components/admin/shell";
 import { Icon, type IconName } from "@/components/editor/kit";
 import { can, isStaff } from "@/lib/access";
@@ -79,105 +80,107 @@ export default async function Home() {
 
   return (
     <AdminShell user={user} title={`Hello, ${user.name.split(" ")[0]}`} intro="What would you like to do?">
-      {tasks.some((task) => task.show) && (
-        <ul className="mb-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
-          {tasks
-            .filter((task) => task.show)
-            .map((task) => (
-              <li key={task.text}>
-                <Link
-                  href={task.href}
-                  className="squircle flex h-full min-h-28 flex-col justify-between gap-4 rounded-2xl bg-white p-5 font-medium shadow-sm shadow-navy/5 transition duration-150 ease-out-strong hover:shadow-lg active:scale-98"
-                >
-                  <Icon name={task.icon} className="size-6 text-azure" />
-                  {task.text}
-                </Link>
-              </li>
-            ))}
-        </ul>
-      )}
-
-      <div className="grid items-start gap-4 xl:grid-cols-2">
-        {drafts.length > 0 && (
-          <Panel title="Pick up where you left off" text="Visitors can’t see these changes until you publish them." className="xl:col-span-2">
-            <ul className={list}>
-              {drafts.slice(0, 3).map((page) => (
-                <li key={page.path}>
-                  <Link href={open(page.path)} className={row}>
-                    <span>
-                      <span className="block text-sm font-medium">{page.name}</span>
-                      <span className="block text-sm text-slate">
-                        {[page.state === "draft" ? "Not published yet" : "Has unpublished changes", page.savedAt && `saved ${when.format(page.savedAt)} by ${page.savedBy}`].filter(Boolean).join(", ")}
-                      </span>
-                    </span>
-                    {arrow}
+      <HomeSearch types={[...(can(user, "content") ? ["page", "story", "project"] : []), ...(can(user, "calendar") ? ["event"] : []), ...(user.owner ? ["person", "change"] : [])]}>
+        {tasks.some((task) => task.show) && (
+          <ul className="mb-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
+            {tasks
+              .filter((task) => task.show)
+              .map((task) => (
+                <li key={task.text}>
+                  <Link
+                    href={task.href}
+                    className="squircle flex h-full min-h-28 flex-col justify-between gap-4 rounded-2xl bg-white p-5 font-medium shadow-sm shadow-navy/5 transition duration-150 ease-out-strong hover:shadow-lg active:scale-98"
+                  >
+                    <Icon name={task.icon} className="size-6 text-azure" />
+                    {task.text}
                   </Link>
                 </li>
               ))}
-            </ul>
-          </Panel>
+          </ul>
         )}
 
-        {mayWrite && left.length > 0 && (
-          <Panel title="Finish setting up" text={`${done} of ${setup.length} done`}>
-            <div aria-hidden className="mb-4 flex gap-1.5">
-              {setup.map((_, i) => (
-                <span key={i} className={`h-1.5 flex-1 rounded-full ${i < done ? "bg-azure" : "bg-black/10"}`} />
-              ))}
-            </div>
-            <ul className={list}>
-              {left.slice(0, 3).map((item) => (
-                <Step key={item.text} item={item} />
-              ))}
-            </ul>
-            {left.length > 3 && (
-              <details className="group mt-3">
-                <summary className="squircle -mx-3 flex min-h-10 cursor-pointer list-none items-center rounded-xl px-3 text-sm text-azure group-open:hidden hover:bg-black/4">Show {left.length - 3} more</summary>
-                <ul className={list}>
-                  {left.slice(3).map((item) => (
-                    <Step key={item.text} item={item} />
-                  ))}
-                </ul>
-              </details>
-            )}
-          </Panel>
-        )}
-
-        <div className="grid gap-4">
-          <Panel title="Coming up">
-            {next.length === 0 ? (
-              <p className="text-sm leading-normal text-slate">Nothing is planned for the next 60 days.{mayPlan && " Add a meeting and it shows here and on the website."}</p>
-            ) : (
+        <div className="grid items-start gap-4 xl:grid-cols-2">
+          {drafts.length > 0 && (
+            <Panel title="Pick up where you left off" text="Visitors can’t see these changes until you publish them." className="xl:col-span-2">
               <ul className={list}>
-                {next.slice(0, 3).map((event) => (
-                  <li key={event.id}>
-                    <Link href={`/admin/calendar?month=${event.date.slice(0, 7)}`} className={row}>
+                {drafts.slice(0, 3).map((page) => (
+                  <li key={page.path}>
+                    <Link href={open(page.path)} className={row}>
                       <span>
-                        <span className="block text-sm font-medium">{event.title}</span>
-                        <span className="block text-sm text-slate">{[fullDate(event.date), timeRange(event.start, event.end)].filter(Boolean).join(", ")}</span>
+                        <span className="block text-sm font-medium">{page.name}</span>
+                        <span className="block text-sm text-slate">
+                          {[page.state === "draft" ? "Not published yet" : "Has unpublished changes", page.savedAt && `saved ${when.format(page.savedAt)} by ${page.savedBy}`].filter(Boolean).join(", ")}
+                        </span>
                       </span>
                       {arrow}
                     </Link>
                   </li>
                 ))}
               </ul>
-            )}
-          </Panel>
+            </Panel>
+          )}
 
-          <Panel title="What changed lately">
-            <ul className="grid gap-3">
-              {activity.map((item) => (
-                <li key={item.id} className="text-sm">
-                  {item.what}
-                  <span className="block text-slate">
-                    {item.who}, {when.format(item.at)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </Panel>
+          {mayWrite && left.length > 0 && (
+            <Panel title="Finish setting up" text={`${done} of ${setup.length} done`}>
+              <div aria-hidden className="mb-4 flex gap-1.5">
+                {setup.map((_, i) => (
+                  <span key={i} className={`h-1.5 flex-1 rounded-full ${i < done ? "bg-azure" : "bg-black/10"}`} />
+                ))}
+              </div>
+              <ul className={list}>
+                {left.slice(0, 3).map((item) => (
+                  <Step key={item.text} item={item} />
+                ))}
+              </ul>
+              {left.length > 3 && (
+                <details className="group mt-3">
+                  <summary className="squircle -mx-3 flex min-h-10 cursor-pointer list-none items-center rounded-xl px-3 text-sm text-azure group-open:hidden hover:bg-black/4">Show {left.length - 3} more</summary>
+                  <ul className={list}>
+                    {left.slice(3).map((item) => (
+                      <Step key={item.text} item={item} />
+                    ))}
+                  </ul>
+                </details>
+              )}
+            </Panel>
+          )}
+
+          <div className="grid gap-4">
+            <Panel title="Coming up">
+              {next.length === 0 ? (
+                <p className="text-sm leading-normal text-slate">Nothing is planned for the next 60 days.{mayPlan && " Add a meeting and it shows here and on the website."}</p>
+              ) : (
+                <ul className={list}>
+                  {next.slice(0, 3).map((event) => (
+                    <li key={event.id}>
+                      <Link href={`/admin/calendar?month=${event.date.slice(0, 7)}`} className={row}>
+                        <span>
+                          <span className="block text-sm font-medium">{event.title}</span>
+                          <span className="block text-sm text-slate">{[fullDate(event.date), timeRange(event.start, event.end)].filter(Boolean).join(", ")}</span>
+                        </span>
+                        {arrow}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Panel>
+
+            <Panel title="What changed lately">
+              <ul className="grid gap-3">
+                {activity.map((item) => (
+                  <li key={item.id} className="text-sm">
+                    {item.what}
+                    <span className="block text-slate">
+                      {item.who}, {when.format(item.at)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </Panel>
+          </div>
         </div>
-      </div>
+      </HomeSearch>
     </AdminShell>
   );
 }
