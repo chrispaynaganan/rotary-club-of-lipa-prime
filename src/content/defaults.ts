@@ -361,17 +361,16 @@ export type Project = Content["projects"]["items"][number];
 export type NewsItem = Content["news"]["items"][number];
 
 /** Lists and settings edited as forms in /admin. Everything else on a page is edited on the canvas. */
-export const docs: { key: DocKey; name: string; about: string; path: string; only?: string[] }[] = [
+export const docs: { key: DocKey; name: string; about: string; path: string }[] = [
   { key: "settings", name: "Club details", about: "Name, email, meeting schedule, venue and social links", path: "/" },
-  { key: "officers", name: "Officers", about: "Names, roles and photos", path: "/our-club/officers", only: ["list"] },
-  { key: "partners", name: "Partners", about: "The groups you serve with", path: "/service/partners", only: ["list"] },
+  { key: "officers", name: "Officers", about: "Names, roles and photos", path: "/our-club/officers" },
+  { key: "partners", name: "Partners", about: "The groups you serve with", path: "/service/partners" },
   { key: "menus", name: "Menus", about: "The main menu and the footer links", path: "/" },
   {
     key: "contact",
     name: "Contact section",
     about: "The section above the footer, and the topics in the contact form",
     path: "/contact",
-    only: ["stripTitle", "stripText", "stripLinks", "subscribeTitle", "subscribeText", "topics"],
   },
-  { key: "events", name: "Monthly focus", about: "Rotary’s focus for each month, shown on the calendar", path: "/events/calendar", only: ["monthlyFocus"] },
+  { key: "events", name: "Monthly focus", about: "Rotary’s focus for each month, shown on the calendar", path: "/events/calendar" },
 ];

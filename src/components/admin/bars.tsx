@@ -15,10 +15,10 @@ export function VisitorBars({ bars }: { bars: Bar[] }) {
 
   return (
     <figure>
-      <figcaption aria-live="polite" className="mb-4 min-h-6 text-sm text-slate">
+      <figcaption aria-live="polite" className="mb-3 min-h-6 text-sm text-slate">
         {shown ? `${shown.label}: ${shown.n} ${shown.n === 1 ? "visitor" : "visitors"}, ${shown.views} page ${shown.views === 1 ? "view" : "views"}` : "Choose a bar to see its numbers."}
       </figcaption>
-      <div className="relative h-56 pl-9">
+      <div className="relative h-40 pl-9">
         {lines.map((line) => (
           <div key={line} aria-hidden className={`absolute right-0 left-9 border-t ${line ? "border-hairline" : "border-black/50"}`} style={{ bottom: `${(line / top) * 100}%` }}>
             <span className="absolute right-full -translate-y-1/2 pr-2 font-sans text-xs text-slate tabular-nums">{line}</span>
@@ -58,7 +58,7 @@ export function VisitorBars({ bars }: { bars: Bar[] }) {
         <span>{bars[0]?.label}</span>
         <span>{bars.at(-1)?.label}</span>
       </div>
-      <details className="mt-4 text-sm">
+      <details className="mt-2 text-sm">
         <summary className="min-h-9 cursor-pointer underline-offset-4 hover:underline">Show as a table</summary>
         <table className="mt-2 w-full max-w-120 text-left tabular-nums">
           <thead>

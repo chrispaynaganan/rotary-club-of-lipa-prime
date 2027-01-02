@@ -45,6 +45,7 @@ const paths = {
   mail: "M2 3.5h12v9H2zM2.5 4 8 8.5 13.5 4",
   chart: "M2.5 13.5h11M4 11V8M8 11V3.5M12 11V6",
   people: "M6 7.5a2.3 2.3 0 1 0 0-4.6 2.3 2.3 0 0 0 0 4.6ZM1.5 13c.4-2.3 2.2-3.6 4.5-3.6s4.1 1.3 4.5 3.6M10.5 3a2.3 2.3 0 0 1 0 4.4M12 9.7c1.3.5 2.2 1.6 2.5 3.3",
+  pencil: "m3 13 .6-2.7L11 2.9l2.1 2.1-7.4 7.4zM9.5 4.4l2.1 2.1",
   check: "m3.5 8.5 3 3 6-7",
   swap: "M3 5.5h9M9.5 3 12 5.5 9.5 8M13 10.5H4M6.5 8 4 10.5 6.5 13",
 };
@@ -330,7 +331,7 @@ export function PhotoBox({ value, onChange, describe = true }: { value: Picture;
   );
 }
 
-/** A list whose rows can be dragged by their grip, or moved with the arrow keys while the grip is focused. */
+/** A list whose entries can be dragged by their grip, or moved with the arrow keys while the grip is focused. `flow` is for entries that sit side by side and wrap. */
 export function Sortable<T>({
   items,
   keyOf,
@@ -338,30 +339,36 @@ export function Sortable<T>({
   children,
   fixed = 0,
   disabled,
+  flow,
+  className,
 }: {
   items: T[];
   keyOf: (item: T, i: number) => string;
   onMove: (from: number, to: number) => void;
   children: (item: T, i: number, grip: ReactNode) => ReactNode;
-  /** Rows at the start that stay where they are. */ fixed?: number;
+  /** Entries at the start that stay where they are. */
+  fixed?: number;
   disabled?: boolean;
+  flow?: boolean;
+  className?: string;
 }) {
   const list = useRef<HTMLUListElement>(null);
   const [drag, setDrag] = useState<{ from: number; to: number } | null>(null);
-  const spot = (y: number) => {
+  const spot = (x: number, y: number) => {
     const rows = [...list.current!.children];
     const i = rows.findIndex((row) => {
       const box = row.getBoundingClientRect();
-      return y < box.top + box.height / 2;
+      return flow ? y < box.top || (y < box.bottom && x < box.left + box.width / 2) : y < box.top + box.height / 2;
     });
     return Math.max(fixed, i === -1 ? rows.length : i);
   };
+  const edge = (before: boolean) => (flow ? `inset-y-0 w-0.5 ${before ? "-left-1" : "-right-1"}` : `inset-x-0 h-0.5 ${before ? "-top-px" : "-bottom-px"}`);
   return (
-    <ul ref={list}>
+    <ul ref={list} className={className}>
       {items.map((item, i) => (
-        <li key={keyOf(item, i)} className={`relative ${drag?.from === i ? "opacity-40" : ""}`}>
+        <li key={keyOf(item, i)} className={`relative min-w-0 ${drag?.from === i ? "opacity-40" : ""}`}>
           {drag && drag.to !== drag.from && drag.to !== drag.from + 1 && (drag.to === i || (drag.to === items.length && i === items.length - 1)) && (
-            <span aria-hidden className={`pointer-events-none absolute inset-x-0 z-10 h-0.5 rounded-full bg-azure ${drag.to === i ? "-top-px" : "-bottom-px"}`} />
+            <span aria-hidden className={`pointer-events-none absolute z-10 rounded-full bg-azure ${edge(drag.to === i)}`} />
           )}
           {children(
             item,
@@ -369,20 +376,21 @@ export function Sortable<T>({
             i < fixed || disabled ? null : (
               <button
                 type="button"
-                aria-label={`Move row ${i + 1} of ${items.length}. Use the up and down arrow keys.`}
-                className="grid h-8 w-4 shrink-0 cursor-grab touch-none place-items-center text-slate/60 hover:text-black active:cursor-grabbing"
+                title="Drag to move"
+                aria-label={`Move item ${i + 1} of ${items.length}. Use the arrow keys.`}
+                className="grid h-8 w-4 shrink-0 cursor-grab touch-none place-items-center rounded-sm text-slate/60 transition-colors hover:text-black active:cursor-grabbing"
                 onPointerDown={(event) => {
                   event.currentTarget.setPointerCapture(event.pointerId);
                   setDrag({ from: i, to: i });
                 }}
-                onPointerMove={(event) => drag && setDrag({ ...drag, to: spot(event.clientY) })}
+                onPointerMove={(event) => drag && setDrag({ ...drag, to: spot(event.clientX, event.clientY) })}
                 onPointerUp={() => {
                   if (drag && drag.to !== drag.from && drag.to !== drag.from + 1) onMove(drag.from, drag.to);
                   setDrag(null);
                 }}
                 onPointerCancel={() => setDrag(null)}
                 onKeyDown={(event) => {
-                  const to = event.key === "ArrowUp" ? i - 1 : event.key === "ArrowDown" ? i + 2 : -1;
+                  const to = ["ArrowUp", "ArrowLeft"].includes(event.key) ? i - 1 : ["ArrowDown", "ArrowRight"].includes(event.key) ? i + 2 : -1;
                   if (to < fixed || to > items.length) return;
                   event.preventDefault();
                   event.stopPropagation();

@@ -1,402 +1,498 @@
 "use client";
 
 import Image from "next/image";
-import { createContext, useContext, useEffect, useRef, useState, useTransition } from "react";
-import { builtInPhotos, type DocKey } from "@/content/defaults";
-import { emptyOf, shapes, type Json } from "@/content/fit";
-import { months, weekdays } from "@/lib/dates";
-import { saveDoc, type Result } from "@/server/actions";
-import { control, Labeled } from "../action-form";
-import { Icon, Sortable, uploadPhoto } from "../editor/kit";
+import { useState, type ReactNode } from "react";
+import type { Content, DocKey } from "@/content/defaults";
+import { asLink, type PageLink } from "@/content/links";
+import { addDays, isRegularMeeting, longDate, months, scheduleText, weekdays } from "@/lib/dates";
+import { Icon, Sortable } from "../editor/kit";
 import { moved } from "../editor/state";
 import { buttonClass } from "../ui";
+import { addLook, FooterMenu, MainMenu, StripText, SubscribeText, Topics } from "./boards";
+import { Block, Editable, EditForm, Row, type FormField, type Values } from "./edit";
+import { Pick, Switch, TimePick, type Option } from "./pick";
 import { SidePanel } from "./side-panel";
+import { useDoc } from "./use-doc";
 
-/** Names shown in the editor. Anything missing is written from its key, so "moreTitle" becomes "More title". */
-const names: Record<string, string> = {
-  href: "Link address",
-  LinkedIn: "LinkedIn",
-  YouTube: "YouTube",
-  src: "Photo",
-  alt: "Photo description",
-  slug: "Page address",
-  helps: "What they help with",
-  intro: "Introduction",
-  weekday: "Which day does the club meet?",
-  weeks: "Which weeks of the month?",
-  start: "Start time",
-  end: "End time",
-  showPreviewNote: "Show the preview note in the footer",
-  allowSearchEngines: "Let Google and other search engines list the site",
-  showMembershipCard: "Show the membership card picture",
-  socials: "Social media",
-  ask: "What to include",
-  askTitle: "What to include: title",
-  ways: "Focus areas and ways to help",
-  body: "Full text",
-  name: "Name",
-  area: "Area of focus",
-  highlightsNote: "Small note under the highlights",
-  stripTitle: "Section above the footer: title",
-  stripText: "Section above the footer: text",
-  stripLinks: "Section above the footer: links",
-  main: "Main menu",
-  footer: "Footer menu",
-  items: "List",
-  list: "Drag to change the order",
+type Save<K extends DocKey> = (change: Partial<Content[K]>, message?: string) => void;
+type Screen<K extends DocKey> = { value: Content[K]; save: Save<K>; disabled: boolean };
+
+const cities: Record<string, string[]> = {
+  Batangas: ["Lipa City", "Batangas City", "Calaca City", "Santo Tomas City", "Tanauan City"],
+  Laguna: ["Biñan City", "Cabuyao City", "Calamba City", "San Pablo City", "San Pedro City", "Santa Rosa City"],
+  Quezon: ["Lucena City", "Tayabas City"],
+  "Oriental Mindoro": ["Calapan City"],
+  Marinduque: ["Boac"],
+  "Camarines Norte": ["Daet"],
+  "Camarines Sur": ["Iriga City", "Naga City"],
+  Albay: ["Legazpi City", "Ligao City", "Tabaco City"],
+  Sorsogon: ["Sorsogon City"],
+  Catanduanes: ["Virac"],
+  Masbate: ["Masbate City"],
 };
+const cityList: Option[] = Object.entries(cities).flatMap(([province, names]) => names.map((name) => ({ value: name, label: name, note: province })));
+const provinceOf = (city: string) => Object.keys(cities).find((province) => cities[province].includes(city));
+const plain = (list: string[]): Option[] => list.map((item) => ({ value: item, label: item }));
 
-const hints: Record<string, string> = {
-  href: "A page on this site, such as /contact, or a full address starting with https://",
-  alt: "Describe the photo for people who can’t see it.",
-  slug: "Leave empty to make it from the title. Changing it breaks links people already shared.",
-  weekday: "Regular meetings then appear on the calendar by themselves.",
-  body: "Leave a blank line between paragraphs.",
-  message: "Leave a blank line between paragraphs.",
-  headline: "Each line shows on its own line.",
-};
+const networks = [
+  { key: "Facebook", home: "facebook.com" },
+  { key: "Instagram", home: "instagram.com" },
+  { key: "LinkedIn", home: "linkedin.com/company" },
+  { key: "YouTube", home: "youtube.com" },
+] as const;
 
-const long = ["text", "intro", "body", "message", "description", "summary", "headline", "guests", "highlightsNote", "footerText", "stripText", "subscribeText", "joinText", "helps"];
-const nameOf = (key: string) => names[key] ?? key.replace(/([a-z])([A-Z])/g, (_, end, start) => `${end} ${start.toLowerCase()}`).replace(/^./, (letter) => letter.toUpperCase());
-
-export const Locked = createContext(false);
-
-type PhotoValue = { src: string; alt: string; focus: number };
-
-function PhotoField({ label, value, onChange }: { label: string; value: PhotoValue; onChange: (value: PhotoValue) => void }) {
-  const locked = useContext(Locked);
-  const file = useRef<HTMLInputElement>(null);
-  const [library, setLibrary] = useState<{ src: string; name: string }[] | null>(null);
-  const [note, setNote] = useState("");
-
-  async function upload(chosen?: File) {
-    if (!chosen) return;
-    setNote("Uploading the photo");
-    try {
-      onChange({ src: await uploadPhoto(chosen), alt: "", focus: 50 });
-      setNote("Photo added. Describe it below, then save.");
-    } catch (error) {
-      setNote((error as Error).message);
-    }
-  }
-
-  async function browse() {
-    if (library) return setLibrary(null);
-    const own = builtInPhotos.map((photo) => ({ src: photo.src, name: photo.alt }));
-    const response = await fetch("/api/media").catch(() => null);
-    setLibrary([...(response?.ok ? (await response.json()).photos : []), ...own]);
-  }
-
-  return (
-    <fieldset className="grid gap-4 sm:grid-cols-[14rem_1fr]">
-      <legend className="mb-1.5 font-sans text-sm font-medium">{label}</legend>
-      <div className="relative aspect-4/3 overflow-hidden border border-hairline bg-stage">
-        {value.src ? (
-          <Image src={value.src} alt="" fill sizes="224px" style={{ objectPosition: `50% ${value.focus}%` }} className="object-cover" />
-        ) : (
-          <span className="grid h-full place-items-center text-sm text-slate">No photo</span>
-        )}
-      </div>
-      <div className="grid content-start gap-4">
-        {!locked && (
-          <div className="flex flex-wrap gap-2.5">
-            <button type="button" className={buttonClass("line")} onClick={() => file.current?.click()}>
-              Upload a photo
-            </button>
-            <button type="button" className={buttonClass("line")} aria-expanded={library !== null} onClick={browse}>
-              Choose an existing one
-            </button>
-            {value.src && (
-              <button type="button" className={buttonClass("line")} onClick={() => onChange({ src: "", alt: "", focus: 50 })}>
-                Remove
-              </button>
-            )}
-            <input ref={file} type="file" accept="image/*" hidden aria-label="Photo file" onChange={(event) => upload(event.target.files?.[0]).finally(() => file.current && (file.current.value = ""))} />
-          </div>
-        )}
-        <p role="status" className="text-sm text-slate empty:hidden">
-          {note}
-        </p>
-        {library && (
-          <ul className="grid grid-cols-3 gap-2 sm:grid-cols-5">
-            {library.map((photo) => (
-              <li key={photo.src}>
-                <button
-                  type="button"
-                  aria-label={`Use ${photo.name || "this photo"}`}
-                  onClick={() => {
-                    onChange({ src: photo.src, alt: builtInPhotos.find((item) => item.src === photo.src)?.alt ?? "", focus: 50 });
-                    setLibrary(null);
-                  }}
-                  className="relative block aspect-square w-full"
-                >
-                  <Image src={photo.src} alt="" fill sizes="120px" className="object-cover" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        {value.src && (
-          <>
-            <Labeled label="Photo description" hint={hints.alt}>
-              <input value={value.alt} disabled={locked} onChange={(event) => onChange({ ...value, alt: event.target.value })} className={control} />
-            </Labeled>
-            <Labeled label="Which part to keep in view" hint="Left is the top of the photo, right is the bottom.">
-              <input type="range" min={0} max={100} value={value.focus} disabled={locked} onChange={(event) => onChange({ ...value, focus: Number(event.target.value) })} className="h-11 w-full accent-black" />
-            </Labeled>
-          </>
-        )}
-      </div>
-    </fieldset>
-  );
+/** Accepts a full address, one without https://, or just the page's name. */
+function profile(home: string, text: string) {
+  const typed = text.trim();
+  const site = home.split("/")[0];
+  if (/^@?[\w.-]+$/.test(typed) && !typed.includes(site)) return `https://www.${home}/${site === "youtube.com" ? `@${typed.replace(/^@/, "")}` : typed.replace(/^@/, "")}`;
+  const link = asLink(typed).replace(/^http:/, "https:");
+  return new RegExp(`^https://([\\w-]+\\.)?${site.replace(".", "\\.")}/.`).test(link) ? link : "";
 }
 
-const adds: Record<string, string> = { "Main menu": "Add a menu link", "Footer menu": "Add a footer column", Links: "Add a link", Topics: "Add a topic" };
+const choice =
+  "squircle min-h-10 min-w-0 flex-1 rounded-lg text-sm text-slate transition enabled:hover:text-black enabled:active:scale-95 aria-pressed:bg-azure aria-pressed:font-medium aria-pressed:text-white aria-pressed:hover:text-white disabled:opacity-60";
 
-const isPhoto = (value: Json): value is PhotoValue => typeof value === "object" && !Array.isArray(value) && "src" in value && "focus" in value;
-
-const titleOf = (item: Json, i: number) => {
-  const fields = item as Record<string, Json>;
-  return String(fields.title || fields.name || fields.role || fields.label || fields.month || `Item ${i + 1}`);
-};
-
-/** A list to drag into order. One row is open at a time, and removing a row can be undone. */
-function ListField({ label, shape, value, onChange }: { label: string; shape: Json; value: Json[]; onChange: (value: Json[]) => void }) {
-  const locked = useContext(Locked);
-  const [open, setOpen] = useState<number | null>(null);
-  const [removed, setRemoved] = useState<{ item: Json; at: number } | null>(null);
-
+function MeetingTimes({ value, save, disabled, today }: Screen<"settings"> & { today: string }) {
+  const meeting = value.meeting;
+  const weeks = (meeting.weeks.match(/[1-5]/g) ?? []).map(Number);
+  const set = (part: Partial<typeof meeting>) => save({ meeting: { ...meeting, ...part } }, `Meetings: ${scheduleText({ ...meeting, ...part })}.`);
+  const next = meeting.weekday
+    ? Array.from({ length: 70 }, (_, i) => addDays(today, i))
+        .filter((day) => isRegularMeeting(day, meeting))
+        .slice(0, 2)
+    : [];
   return (
-    <fieldset className="min-w-0">
-      <legend className="mb-2 text-base font-semibold tracking-tight">{label}</legend>
-      {value.length === 0 && <p className="squircle rounded-2xl border border-dashed border-black/25 px-4 py-5 text-center text-sm text-slate">Nothing here yet.</p>}
-      <div className={`squircle overflow-hidden rounded-2xl ${value.length ? "border border-hairline" : ""}`}>
-        <Sortable
-          items={value}
-          keyOf={(_, i) => String(i)}
-          disabled={locked || value.length < 2}
-          onMove={(from, to) => {
-            setOpen(null);
-            setRemoved(null);
-            onChange(moved(value, from, to));
-          }}
-        >
-          {(item, i, grip) => {
-            const fields = item as Record<string, Json>;
-            const title = titleOf(item, i);
-            const extra = fields.role && fields.name ? String(fields.role) : "";
+    <>
+      <div className="grid gap-2 px-5 pb-4">
+        <div role="group" aria-label="Weeks of the month" className="squircle flex gap-0.5 rounded-xl bg-field p-1">
+          {["1st", "2nd", "3rd", "4th", "5th"].map((name, i) => {
+            const on = weeks.includes(i + 1);
             return (
-              <div className={`group/item ${i ? "border-t border-hairline" : ""} ${open === i ? "bg-azure/4" : "hover:bg-black/3"}`}>
-                <div className="flex min-h-13 items-center gap-1 pr-2 pl-2">
-                  {grip ?? <span className="w-2" />}
-                  <button type="button" aria-expanded={open === i} onClick={() => setOpen(open === i ? null : i)} className="flex min-h-13 min-w-0 flex-1 items-center gap-2 pl-1 text-left">
-                    <span className="min-w-0 flex-1 truncate">
-                      {title}
-                      {extra && <span className="text-slate">, {extra}</span>}
-                    </span>
-                    <Icon name="down" className={`size-4 text-slate transition-transform duration-150 ${open === i ? "rotate-180" : ""}`} />
-                  </button>
-                </div>
-                {open === i && (
-                  <div className="grid grid-cols-1 gap-5 px-4 pt-1 pb-5">
-                    <Fields shape={shape} value={item} onChange={(next) => onChange(value.map((old, n) => (n === i ? next : old)))} />
-                    {!locked && (
-                      <button
-                        type="button"
-                        className="squircle -ml-3 min-h-10 justify-self-start rounded-xl px-3 text-sm text-red-800 hover:bg-red-50"
-                        onClick={() => {
-                          setOpen(null);
-                          setRemoved({ item, at: i });
-                          onChange(value.filter((_, n) => n !== i));
-                        }}
-                      >
-                        Remove {title}
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
+              <button
+                key={name}
+                type="button"
+                aria-pressed={on}
+                disabled={disabled || (on && weeks.length === 1)}
+                title={on && weeks.length === 1 ? "Keep at least one week" : undefined}
+                onClick={() => set({ weeks: (on ? weeks.filter((week) => week !== i + 1) : [...weeks, i + 1]).sort().join(", ") })}
+                className={choice}
+              >
+                {name}
+              </button>
             );
-          }}
-        </Sortable>
-      </div>
-      {removed && (
-        <p role="status" className="squircle mt-2 flex items-center justify-between gap-4 rounded-xl bg-field py-1 pr-1 pl-4 text-sm">
-          <span className="truncate">{titleOf(removed.item, removed.at)} is removed.</span>
-          <button
-            type="button"
-            className="squircle min-h-9 rounded-lg px-3 font-medium text-azure hover:bg-black/5"
-            onClick={() => {
-              onChange(value.toSpliced(removed.at, 0, removed.item));
-              setRemoved(null);
-            }}
-          >
-            Undo
-          </button>
+          })}
+        </div>
+        <div role="group" aria-label="Day of the week" className="squircle flex gap-0.5 rounded-xl bg-field p-1">
+          {weekdays.map((day) => (
+            <button key={day} type="button" aria-pressed={meeting.weekday === day} aria-label={day} disabled={disabled} onClick={() => meeting.weekday !== day && set({ weekday: day })} className={choice}>
+              {day.slice(0, 3)}
+            </button>
+          ))}
+        </div>
+        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 text-sm text-slate">
+          <TimePick
+            label="Starts"
+            value={meeting.start}
+            disabled={disabled}
+            onChange={(start) => set({ start, end: meeting.end > start ? meeting.end : start < "22:00" ? `${String(Number(start.slice(0, 2)) + 2).padStart(2, "0")}${start.slice(2)}` : "23:30" })}
+          />
+          to
+          <TimePick label="Ends" value={meeting.end} after={meeting.start} disabled={disabled} onChange={(end) => set({ end })} />
+        </div>
+        <p aria-live="polite" className="pt-1 text-sm">
+          {meeting.weekday ? (
+            <>
+              <span className="font-medium">{scheduleText(meeting)}.</span>
+              {next.length > 0 && <span className="text-slate"> Next: {next.map((day) => longDate(day).split(",")[0]).join(", then ")}.</span>}
+            </>
+          ) : (
+            <span className="text-slate">{disabled ? "The day isn’t set yet." : "Choose the day, and every meeting appears on the calendar."}</span>
+          )}
         </p>
-      )}
-      {!locked && (
-        <button
-          type="button"
-          className="squircle mt-2 inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-medium text-azure hover:bg-azure/8"
-          onClick={() => {
-            setRemoved(null);
-            setOpen(value.length);
-            onChange([...value, emptyOf(shape)]);
-          }}
-        >
-          <Icon name="plus" /> {adds[label] ?? "Add another"}
-        </button>
-      )}
-    </fieldset>
+      </div>
+      <Row
+        label="Venue"
+        text={[meeting.venue, meeting.address].filter(Boolean).join(", ")}
+        add="Add the venue"
+        disabled={disabled}
+        fields={[
+          { key: "venue", label: "Name of the place", placeholder: "For example, Garachico" },
+          { key: "address", label: "Street address", placeholder: "Street, barangay, city", hint: "Guests use this to find you." },
+        ]}
+        value={{ venue: meeting.venue, address: meeting.address }}
+        onSave={(part) => save({ meeting: { ...meeting, ...part } }, "The venue is saved.")}
+      />
+      <Row
+        label="For guests"
+        text={meeting.guests}
+        add="Add a note for guests"
+        disabled={disabled}
+        fields={[{ key: "guests", label: "A note for guests", kind: "lines" }]}
+        value={{ guests: meeting.guests }}
+        onSave={(part) => save({ meeting: { ...meeting, ...part } })}
+      />
+    </>
   );
 }
 
-/** Ticks for "the 1st and 3rd week", kept as text such as "1, 3". */
-function WeeksField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
-  const locked = useContext(Locked);
-  const chosen: string[] = value.match(/[1-5]/g) ?? [];
+function ClubScreen({ value, save, disabled, today }: Screen<"settings"> & { today: string }) {
+  const row = (key: "name" | "description" | "email" | "footerText", label: string, add: string, field: Omit<FormField, "key" | "label">) => (
+    <Row label={label} text={value[key]} add={add} disabled={disabled} fields={[{ key, label, ...field }]} value={{ [key]: value[key] }} onSave={save} />
+  );
+  const linked = networks.filter((item) => value.socials[item.key]);
+  const social = ({ key, home }: (typeof networks)[number]) => ({
+    fields: [
+      {
+        key: "link",
+        label: `The club’s ${key} page`,
+        placeholder: `${home}/yourclub`,
+        hint: "Paste the link, or type just the page’s name.",
+        fix: (text: string) => profile(home, text),
+        wrong: `This isn’t a ${key} page. Open the page, copy its address, and paste it here.`,
+      },
+    ],
+    value: { link: value.socials[key] },
+    onSave: ({ link }: Values) => save({ socials: { ...value.socials, [key]: String(link).trim() } }, link ? `${key} is linked.` : `${key} is removed.`),
+  });
   return (
-    <div role="group" aria-label={label}>
-      <span className="mb-1.5 block text-sm font-medium">{label}</span>
-      <div className="flex flex-wrap gap-2">
-        {["1st", "2nd", "3rd", "4th", "5th"].map((name, i) => {
-          const week = String(i + 1);
-          const on = chosen.includes(week);
-          return (
-            <button
-              key={name}
-              type="button"
-              disabled={locked}
-              aria-pressed={on}
-              onClick={() => onChange((on ? chosen.filter((item) => item !== week) : [...chosen, week]).sort().join(", "))}
-              className="squircle min-h-11 min-w-14 rounded-xl border border-black/35 px-3 text-sm aria-pressed:border-azure aria-pressed:bg-azure aria-pressed:text-white"
-            >
-              {name}
-            </button>
-          );
-        })}
+    <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4">
+        <Block title="About the club" sum={[value.name, value.city].filter(Boolean).join(", ")}>
+          {row("name", "Name", "Add the club’s name", { required: true })}
+          <Row
+            label="City"
+            text={[value.city, value.province].filter(Boolean).join(", ")}
+            add="Add the city"
+            disabled={disabled}
+            fields={[
+              { key: "city", label: "City", kind: "pick", options: cityList, free: true, required: true, also: (city) => (provinceOf(city) ? { province: provinceOf(city) } : {}) },
+              { key: "province", label: "Province", kind: "pick", options: plain(Object.keys(cities)), free: true, hint: "Filled in for you when you choose a city." },
+            ]}
+            value={{ city: value.city, province: value.province }}
+            onSave={save}
+          />
+          {row("email", "Email", "Add the club’s email", { kind: "email", required: true, hint: "Messages from the website’s forms go here." })}
+          {row("description", "Description", "Describe the club", { kind: "lines", required: true, hint: "Shown on the homepage and in search results." })}
+          {row("footerText", "Footer line", "Add a line for the footer", { kind: "lines" })}
+        </Block>
+        <Block title="Who can find the site" sum={value.allowSearchEngines ? "Anyone, by searching" : "Only people with the link"}>
+          <div className="border-t border-hairline">
+            <Switch
+              label="List the site on Google"
+              text={value.allowSearchEngines ? "People can find it by searching." : "Only people with the link can find it."}
+              value={value.allowSearchEngines}
+              disabled={disabled}
+              onChange={(allowSearchEngines) => save({ allowSearchEngines }, allowSearchEngines ? "Search engines may list the site." : "The site is hidden from search engines.")}
+            />
+          </div>
+          <div className="border-t border-hairline">
+            <Switch
+              label="Say the site is a preview"
+              text="A small note at the bottom of every page."
+              value={value.showPreviewNote}
+              disabled={disabled}
+              onChange={(showPreviewNote) => save({ showPreviewNote }, showPreviewNote ? "The preview note is showing." : "The preview note is hidden.")}
+            />
+          </div>
+        </Block>
+      </div>
+      <div className="grid grid-cols-1 gap-4">
+        <Block id="meeting" title="Regular meeting" sum={value.meeting.weekday ? scheduleText(value.meeting) : "The day isn’t set yet"}>
+          <MeetingTimes value={value} save={save} disabled={disabled} today={today} />
+        </Block>
+        <Block id="socials" title="Social media" sum={linked.map((item) => item.key).join(", ") || "None linked yet"}>
+          {linked.map((item) => (
+            <Row
+              key={item.key}
+              label={item.key}
+              text={value.socials[item.key].replace(/^https:\/\/(www\.)?/, "")}
+              add=""
+              disabled={disabled}
+              {...social(item)}
+              onRemove={() => save({ socials: { ...value.socials, [item.key]: "" } }, `${item.key} is removed.`)}
+            />
+          ))}
+          {disabled && linked.length === 0 && <p className="px-5 pb-4 text-sm text-slate">None linked yet.</p>}
+          {linked.length < networks.length && !disabled && (
+            <div className="flex flex-wrap items-center gap-1 border-t border-hairline px-2.5 py-2">
+              {networks
+                .filter((item) => !linked.includes(item))
+                .map((item) => (
+                  <Editable key={item.key} label={`Add ${item.key}`} className={addLook} {...social(item)} save="Add">
+                    <Icon name="plus" />
+                    {item.key}
+                  </Editable>
+                ))}
+            </div>
+          )}
+        </Block>
       </div>
     </div>
   );
 }
 
-export function Fields({ shape, value, onChange }: { shape: Json; value: Json; onChange: (value: Json) => void }) {
-  const locked = useContext(Locked);
-  const fields = value as Record<string, Json>;
-  return Object.entries(shape as Record<string, Json>).map(([key, kind]) => {
-    const label = nameOf(key);
-    const current = fields[key];
-    const set = (next: Json) => onChange({ ...fields, [key]: next });
-
-    if (Array.isArray(kind)) return <ListField key={key} label={label} shape={kind[0]} value={current as Json[]} onChange={set} />;
-    if (isPhoto(kind)) return <PhotoField key={key} label={label} value={current as PhotoValue} onChange={(photo) => set(photo)} />;
-    if (typeof kind === "object") {
-      return (
-        <fieldset key={key} id={key} className="scroll-mt-4 border-t border-hairline pt-5">
-          <legend className="float-left mb-4 w-full text-base font-semibold tracking-tight">{label}</legend>
-          <div className="clear-both grid gap-5">
-            <Fields shape={kind} value={current} onChange={set} />
-          </div>
-        </fieldset>
-      );
-    }
-    if (typeof kind === "boolean") {
-      return (
-        <label key={key} className="flex min-h-11 items-center gap-3">
-          <input type="checkbox" checked={current as boolean} disabled={locked} onChange={(event) => set(event.target.checked)} className="size-5 accent-black" />
-          {label}
-        </label>
-      );
-    }
-    const text = current as string;
-    if (key === "weeks") return <WeeksField key={key} label={label} value={text} onChange={set} />;
-    const input = { value: text, disabled: locked, className: control };
-    return (
-      <Labeled key={key} label={label} hint={hints[key]}>
-        {key === "weekday" || key === "month" ? (
-          <select {...input} onChange={(event) => set(event.target.value)}>
-            <option value="">Not set yet</option>
-            {(key === "weekday" ? weekdays : months).map((day) => (
-              <option key={day}>{day}</option>
-            ))}
-          </select>
-        ) : long.includes(key) ? (
-          <textarea {...input} rows={key === "body" || key === "message" ? 12 : text.length > 160 ? 5 : 3} onChange={(event) => set(event.target.value)} />
-        ) : (
-          <input {...input} type={key === "date" ? "date" : key === "start" || key === "end" ? "time" : key === "email" ? "email" : "text"} onChange={(event) => set(event.target.value)} />
-        )}
-      </Labeled>
-    );
-  });
+function FocusScreen({ value, save, disabled, today }: Screen<"events"> & { today: string }) {
+  const list = value.monthlyFocus;
+  const known = [...new Set(list.map((item) => item.focus).filter(Boolean))].sort();
+  return (
+    <Block start title="Rotary’s focus each month">
+      <div className="grid grid-cols-1 gap-x-4 gap-y-2 px-5 pt-1 pb-5 sm:grid-cols-2 sm:gap-y-4 lg:grid-cols-3">
+        {list.map((item, i) => {
+          const current = months[Number(today.slice(5, 7)) - 1] === item.month;
+          return (
+            <div key={item.month} className="min-w-0 text-sm max-sm:grid max-sm:grid-cols-[5.5rem_minmax(0,1fr)] max-sm:items-center">
+              <p className={`sm:mb-1.5 ${current ? "font-semibold" : "text-slate"}`}>
+                {item.month}
+                {current && <span className="max-sm:hidden">, this month</span>}
+              </p>
+              <Pick
+                label={item.month}
+                value={item.focus}
+                options={plain(known)}
+                search
+                make={(text) => text}
+                disabled={disabled}
+                onChange={(focus) => save({ monthlyFocus: list.map((old, n) => (n === i ? { ...old, focus } : old)) }, `${item.month}: ${focus}.`)}
+              />
+            </div>
+          );
+        })}
+      </div>
+    </Block>
+  );
 }
 
-/** The part of a list or setting that is edited as a form. */
-export const shapeFor = (doc: DocKey, only?: string[]): Json => (only ? Object.fromEntries(Object.entries(shapes[doc] as Record<string, Json>).filter(([key]) => only.includes(key))) : shapes[doc]);
+const roles = [
+  "President",
+  "President-Elect",
+  "President-Nominee",
+  "Immediate Past President",
+  "Vice President",
+  "Secretary",
+  "Treasurer",
+  "Auditor",
+  "Sergeant-at-Arms",
+  "Club Administration Chair",
+  "Membership Chair",
+  "Public Image Chair",
+  "Rotary Foundation Chair",
+  "Service Projects Chair",
+  "Youth Service Chair",
+  "Club Learning Facilitator",
+];
 
-type Props = { doc: DocKey; only?: string[]; value: Json; version: number; canEdit: boolean; history: { id: string; label: string; value: Json }[] };
+type PeopleListProps<T> = {
+  list: T[];
+  onChange: (list: T[], message: string) => void;
+  disabled: boolean;
+  fields: FormField[];
+  blank: T;
+  /** "officer" or "partner". */
+  noun: string;
+  nameOf: (item: T) => string;
+  empty: string;
+  draw: (item: T) => ReactNode;
+};
 
-export function DocEditor({ doc, only, value: saved, version, canEdit, history }: Props) {
-  const [value, setValue] = useState(saved);
-  const [currentVersion, setCurrentVersion] = useState(version);
-  const [changed, setChanged] = useState(false);
-  const [result, setResult] = useState<Result>({});
-  const [busy, start] = useTransition();
-  const [past, setPast] = useState(false);
-
-  useEffect(() => {
-    if (!changed) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    addEventListener("beforeunload", warn);
-    return () => removeEventListener("beforeunload", warn);
-  }, [changed]);
-
-  function edit(next: Json) {
-    setValue(next);
-    setChanged(true);
-    setResult({});
-  }
-
-  function save() {
-    start(async () => {
-      const answer = await saveDoc(doc, value, currentVersion).catch((): Awaited<ReturnType<typeof saveDoc>> => ({ error: "The page couldn’t be saved. Check your connection and try again." }));
-      setResult(answer);
-      if (answer.version === undefined) return;
-      setCurrentVersion(answer.version);
-      setValue(answer.value as Json);
-      setChanged(false);
-    });
-  }
-
+/** Tiles to drag into order. One opens in a side panel, which is also where a new one is filled in. */
+function TileList<T extends Values>({ list, onChange, disabled, fields, blank, noun, nameOf, empty, draw }: PeopleListProps<T>) {
+  const [panel, setPanel] = useState({ open: false, at: -1, round: 0 });
+  const show = (at: number) => setPanel((old) => ({ open: true, at, round: old.round + 1 }));
+  const close = () => setPanel((old) => ({ ...old, open: false }));
+  const item = list[panel.at];
   return (
-    <Locked.Provider value={!canEdit}>
-      <div className="grid max-w-170 grid-cols-1 gap-7">
-        <Fields shape={shapeFor(doc, only)} value={value} onChange={edit} />
-      </div>
-      {canEdit && (
-        <div className="sticky bottom-0 z-20 -mx-5 mt-8 -mb-5 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-b-2xl border-t border-hairline bg-white px-5 py-4 md:-mx-6 md:-mb-6 md:px-6">
-          <button type="button" onClick={save} disabled={busy || !changed} className={`${buttonClass()} disabled:opacity-50`}>
-            {busy ? "Saving" : "Save and publish"}
-          </button>
-          <p role="status" className={`text-sm ${result.error ? "text-red-800" : "text-slate"}`}>
-            {result.error ?? (changed ? "Visitors will see your changes after you save." : (result.done ?? "Nothing to save yet."))}
-          </p>
-          <button type="button" onClick={() => setPast(true)} className="squircle ml-auto min-h-10 rounded-xl px-3 text-sm hover:bg-black/5">
-            Earlier versions
-          </button>
+    <section aria-label={`${noun}s`}>
+      {list.length === 0 && (
+        <div className="squircle rounded-2xl border border-dashed border-black/25 px-5 py-10 text-center">
+          <p className="mx-auto max-w-sm text-slate">{empty}</p>
         </div>
       )}
-      <SidePanel open={past} onClose={() => setPast(false)} title="Earlier versions" text="Choosing one fills the form. Nothing changes on the website until you save.">
+      <Sortable
+        flow
+        className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3"
+        items={list}
+        keyOf={(_, i) => String(i)}
+        disabled={disabled || list.length < 2}
+        onMove={(from, to) => onChange(moved(list, from, to), `${nameOf(list[from])} moved.`)}
+      >
+        {(entry, i, grip) => (
+          <div className="squircle flex h-full items-center rounded-2xl bg-white pl-1.5 shadow-sm shadow-navy/5 transition-shadow hover:shadow-md">
+            {grip}
+            <button
+              type="button"
+              aria-label={`${nameOf(entry)}. ${disabled ? "Details" : "Change"}`}
+              disabled={disabled}
+              onClick={() => show(i)}
+              className="squircle flex min-h-22 min-w-0 flex-1 items-center gap-3.5 self-stretch rounded-2xl py-3 pr-4 pl-1.5 text-left"
+            >
+              {draw(entry)}
+            </button>
+          </div>
+        )}
+      </Sortable>
+      {!disabled && (
+        <button type="button" onClick={() => show(-1)} className={`${buttonClass()} mt-4 gap-2`}>
+          <Icon name="plus" />
+          Add {noun === "officer" ? "an officer" : "a partner"}
+        </button>
+      )}
+      <SidePanel guard open={panel.open} onClose={close} title={item ? nameOf(item) : `New ${noun}`}>
+        <EditForm
+          key={panel.round}
+          tall
+          fields={fields}
+          value={item ?? blank}
+          save={item ? "Save" : `Add this ${noun}`}
+          onClose={close}
+          onSave={(next) => onChange(item ? list.map((old, i) => (i === panel.at ? (next as T) : old)) : [...list, next as T], `${nameOf(next as T)} is ${item ? "saved" : "added"}.`)}
+          onRemove={
+            item
+              ? () =>
+                  onChange(
+                    list.filter((_, i) => i !== panel.at),
+                    `${nameOf(item)} is removed.`,
+                  )
+              : undefined
+          }
+        />
+      </SidePanel>
+    </section>
+  );
+}
+
+type Officer = Content["officers"]["list"][number];
+const OfficersScreen = ({ value, save, disabled }: Screen<"officers">) => (
+  <TileList<Officer>
+    list={value.list}
+    onChange={(list, message) => save({ list }, message)}
+    disabled={disabled}
+    noun="officer"
+    blank={{ role: "", name: "", helps: "", photo: { src: "", alt: "", focus: 50 } }}
+    nameOf={(item) => item.name || item.role}
+    empty="Nobody is listed yet. Add the president first."
+    fields={[
+      { key: "role", label: "Role", kind: "pick", options: plain(roles), free: true, required: true, placeholder: "Choose a role" },
+      { key: "name", label: "Name", placeholder: "First and last name", hint: "Until a name is here, the website says it will be announced." },
+      { key: "helps", label: "Ask them about", kind: "lines", placeholder: "For example, dues and project budgets" },
+      { key: "photo", label: "Photo", kind: "photo" },
+    ]}
+    draw={(item) => (
+      <>
+        <span className="relative grid size-14 shrink-0 place-items-center overflow-hidden rounded-full bg-field text-slate">
+          {item.photo.src ? <Image src={item.photo.src} alt="" fill sizes="56px" style={{ objectPosition: `50% ${item.photo.focus}%` }} className="object-cover" /> : <Icon name="club" className="size-6" />}
+        </span>
+        <span className="min-w-0 text-sm">
+          <span className={`block truncate text-base font-medium ${item.name || disabled ? "" : "text-azure"}`}>{item.name || (disabled ? "Not named yet" : "Add a name")}</span>
+          <span className="block truncate">{item.role}</span>
+          <span className="block truncate text-slate">{item.helps}</span>
+        </span>
+      </>
+    )}
+  />
+);
+
+type Partner = Content["partners"]["list"][number];
+const PartnersScreen = ({ value, save, disabled, links }: Screen<"partners"> & { links: PageLink[] }) => (
+  <TileList<Partner>
+    list={value.list}
+    onChange={(list, message) => save({ list }, message)}
+    disabled={disabled}
+    noun="partner"
+    blank={{ name: "", text: "", href: "" }}
+    nameOf={(item) => item.name}
+    empty="No partners yet. Add the barangays, schools and businesses you serve with."
+    fields={[
+      { key: "name", label: "Name of the group", required: true, placeholder: "For example, Barangay Tambo" },
+      { key: "text", label: "What you do together", kind: "lines" },
+      { key: "href", label: "Their website, if they have one", kind: "link", links },
+    ]}
+    draw={(item) => (
+      <span className="min-w-0 text-sm">
+        <span className="block truncate text-base font-medium">{item.name}</span>
+        <span className="line-clamp-2 text-slate">{item.text || "No description yet"}</span>
+      </span>
+    )}
+  />
+);
+
+type Props<K extends DocKey> = {
+  doc: K;
+  value: Content[K];
+  version: number;
+  canEdit: boolean;
+  history: { id: string; label: string; value: Content[K] }[];
+  links: PageLink[];
+  today: string;
+  /** The Settings tabs, shown beside the saving note. */
+  tabs?: ReactNode;
+};
+
+export function DocEditor<K extends DocKey>({ doc, value: saved, version, canEdit, history, links, today, tabs }: Props<K>) {
+  const { value, save, busy } = useDoc(doc, saved, version);
+  const [past, setPast] = useState(false);
+  const disabled = !canEdit;
+  const of = <T extends DocKey>() => ({ value: value as unknown as Content[T], save: save as unknown as Save<T>, disabled });
+  const menus = of<"menus">();
+  const contact = of<"contact">();
+
+  return (
+    <>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        {tabs}
+        {canEdit ? (
+          <p className="ml-auto flex items-center gap-1 text-sm text-slate max-md:mx-auto">
+            <span aria-live="polite">{busy ? "Saving" : "Changes save by themselves."}</span>
+            <button type="button" onClick={() => setPast(true)} className="squircle min-h-10 rounded-xl px-2.5 text-black underline decoration-black/30 underline-offset-4 hover:decoration-black">
+              Earlier versions
+            </button>
+          </p>
+        ) : (
+          <p className="text-sm text-slate">You can read this but not change it.</p>
+        )}
+      </div>
+
+      {doc === "settings" && <ClubScreen {...of<"settings">()} today={today} />}
+      {doc === "officers" && <OfficersScreen {...of<"officers">()} />}
+      {doc === "partners" && <PartnersScreen {...of<"partners">()} links={links} />}
+      {doc === "events" && <FocusScreen {...of<"events">()} today={today} />}
+      {doc === "menus" && (
+        <div className="@container grid grid-cols-1 gap-4">
+          <Block start title="Main menu" note={!disabled && "Drag to change the order, click to change a link"}>
+            <MainMenu value={menus.value} onChange={menus.save} links={links} disabled={disabled} />
+          </Block>
+          <Block start title="Footer" note="Laid out as visitors see it">
+            <FooterMenu value={menus.value} onChange={menus.save} links={links} disabled={disabled} />
+          </Block>
+        </div>
+      )}
+      {doc === "contact" && (
+        <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+          <Block start title="Above the footer, on every page" className="@container">
+            <StripText value={contact.value} onChange={contact.save} links={links} disabled={disabled} />
+          </Block>
+          <div className="grid grid-cols-1 gap-4">
+            <Block title="Email updates" sum={contact.value.subscribeTitle}>
+              <SubscribeText value={contact.value} onChange={contact.save} disabled={disabled} />
+            </Block>
+            <Block title="Topics in the contact form" sum={`${contact.value.topics.length} topics`}>
+              <Topics value={contact.value} onChange={contact.save} disabled={disabled} />
+            </Block>
+          </div>
+        </div>
+      )}
+
+      <SidePanel open={past} onClose={() => setPast(false)} title="Earlier versions" text="Choosing one puts it back on the website. You can undo it right after.">
         <ul className="overflow-y-auto px-3 pb-6">
           {history.map((item) => (
             <li key={item.id}>
               <button
                 type="button"
                 onClick={() => {
-                  edit(item.value);
                   setPast(false);
+                  save(item.value, `Back to ${item.label}.`);
                 }}
-                className="squircle min-h-12 w-full rounded-xl px-3 text-left text-sm hover:bg-black/4"
+                className="squircle min-h-12 w-full rounded-xl px-3 text-left text-sm transition-colors hover:bg-black/4"
               >
                 {item.label}
               </button>
@@ -404,6 +500,6 @@ export function DocEditor({ doc, only, value: saved, version, canEdit, history }
           ))}
         </ul>
       </SidePanel>
-    </Locked.Provider>
+    </>
   );
 }

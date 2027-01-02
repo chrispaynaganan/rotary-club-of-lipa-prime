@@ -74,7 +74,10 @@ export function settle(before: Section[], after: Section[]) {
   const above = (list: Section[], i: number) => list.slice(0, i).findLast((section) => !section.hidden);
   return after.map((section, i) => {
     const now = above(after, i);
-    const was = above(before, before.findIndex((item) => item.id === section.id));
+    const was = above(
+      before,
+      before.findIndex((item) => item.id === section.id),
+    );
     return now && now.id !== was?.id && section.top < 48 && surface(now) !== surface(section) ? { ...section, top: 108 } : section;
   });
 }

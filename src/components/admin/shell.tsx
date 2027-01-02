@@ -104,12 +104,12 @@ export async function AdminShell({ user, title, intro, actions, children }: { us
           </div>
           <main id="main" className="squircle min-w-0 rounded-2xl bg-white/55 px-4 py-6 md:px-7 lg:min-h-[calc(100dvh-6.75rem)] lg:pt-8 lg:pb-10">
             <div className="mx-auto max-w-280">
-              <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-                <div>
+              <div className="mb-5">
+                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
                   <h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
-                  {intro && <p className="mt-1.5 max-w-prose text-slate">{intro}</p>}
+                  {actions}
                 </div>
-                {actions}
+                {intro && <p className="mt-1.5 max-w-prose text-slate">{intro}</p>}
               </div>
               <ToastProvider>{children}</ToastProvider>
             </div>

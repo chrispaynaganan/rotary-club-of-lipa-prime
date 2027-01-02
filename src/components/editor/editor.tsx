@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { fresh, isLead, kinds, nameOfPage, newId, type Page, type PageKind, type Section } from "@/content/sections";
+import { pageLinks } from "@/content/links";
 import { discardDraft, publishPage, removePage, saveDoc, saveDraft } from "@/server/actions";
 import type { Site } from "../sections";
 import { Canvas, type CanvasHandle, type Typing } from "./canvas";
@@ -309,14 +310,7 @@ export function Editor(props: EditorProps) {
   }, [sendKey]);
 
   const links: Link[] = useMemo(
-    () => [
-      ...page.sections.filter((item) => item.anchor).map((item) => ({ href: `#${item.anchor}`, name: `This page: ${nameOf(item)}` })),
-      ...pages.map((item) => ({ href: item.path, name: item.kind === "page" ? item.name : `${item.kind === "story" ? "News" : "Project"}: ${item.name}` })),
-      { href: "/member-login", name: "Member login" },
-      { href: "/events#visit", name: "Meetings & Events: visit" },
-      { href: "/events#rsvp", name: "Meetings & Events: RSVP form" },
-      { href: `mailto:${site.settings.email}`, name: "Email the club" },
-    ],
+    () => [...page.sections.filter((item) => item.anchor).map((item) => ({ href: `#${item.anchor}`, name: `This page: ${nameOf(item)}` })), ...pageLinks(pages, site.settings.email)],
     [page.sections, pages, site.settings.email],
   );
 
@@ -342,7 +336,7 @@ export function Editor(props: EditorProps) {
           {section ? (
             <SectionPanel key={section.id} tab={tab} onTab={setTab} section={section} chosen={chosen} links={links} change={(part, tag = "") => onSection(section.id, part, tag && `${section.id}.${tag}`)} />
           ) : isShared(chosen?.id) ? (
-            <SharedPanel key={chosen!.id} id={chosen!.id} draft={draft} onChange={(part, tag) => change((now) => ({ ...now, ...part }), tag)} />
+            <SharedPanel key={chosen!.id} id={chosen!.id} draft={draft} links={links} canEdit={canEdit} onChange={(part, tag) => change((now) => ({ ...now, ...part }), tag)} />
           ) : (
             <>
               <Group title="Name and description">

@@ -10,6 +10,7 @@ import type { EventRow } from "@/server/events";
 import { control, Labeled } from "../action-form";
 import { Icon } from "../editor/kit";
 import { buttonClass } from "../ui";
+import { TimePick } from "./pick";
 import { PanelBody, SidePanel } from "./side-panel";
 import { useToast } from "./toast";
 
@@ -249,12 +250,14 @@ export function CalendarBoard({ month, days, events, rows, today, canEdit, meeti
         />
       </Labeled>
       <div className="grid grid-cols-2 gap-3">
-        <Labeled label="Starts">
-          <input type="time" value={draft.start_time} onChange={(input) => setDraft({ ...draft, start_time: input.target.value })} className={control} />
-        </Labeled>
-        <Labeled label="Ends">
-          <input type="time" value={draft.end_time} onChange={(input) => setDraft({ ...draft, end_time: input.target.value })} className={control} />
-        </Labeled>
+        <div>
+          <p className="mb-1.5 font-sans text-sm font-medium">Starts</p>
+          <TimePick optional label="Starts" value={draft.start_time} onChange={(start_time) => setDraft({ ...draft, start_time })} />
+        </div>
+        <div>
+          <p className="mb-1.5 font-sans text-sm font-medium">Ends</p>
+          <TimePick optional label="Ends" value={draft.end_time} after={draft.start_time} onChange={(end_time) => setDraft({ ...draft, end_time })} />
+        </div>
       </div>
       {error && (
         <p role="alert" className="text-sm text-red-800">
@@ -576,12 +579,14 @@ function FullForm({ fields: first, focus, busy, error, onSave }: { fields: Field
             <input type="date" required value={fields.date} onChange={(event) => set({ date: event.target.value })} className={control} />
           </Labeled>
           <div className="grid grid-cols-2 gap-3">
-            <Labeled label="Starts">
-              <input type="time" value={fields.start_time} onChange={(event) => set({ start_time: event.target.value })} className={control} />
-            </Labeled>
-            <Labeled label="Ends">
-              <input type="time" value={fields.end_time} onChange={(event) => set({ end_time: event.target.value })} className={control} />
-            </Labeled>
+            <div>
+              <p className="mb-1.5 font-sans text-sm font-medium">Starts</p>
+              <TimePick optional label="Starts" value={fields.start_time} onChange={(start_time) => set({ start_time })} />
+            </div>
+            <div>
+              <p className="mb-1.5 font-sans text-sm font-medium">Ends</p>
+              <TimePick optional label="Ends" value={fields.end_time} after={fields.start_time} onChange={(end_time) => set({ end_time })} />
+            </div>
           </div>
           <Labeled label="Venue">
             <input value={fields.venue} onChange={(event) => set({ venue: event.target.value })} className={control} />

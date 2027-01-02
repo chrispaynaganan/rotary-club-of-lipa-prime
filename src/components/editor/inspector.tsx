@@ -1,9 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { shapes, type Json } from "@/content/fit";
 import { isDark, isLead, kinds, limits, tones, type Button, type Item, type Section } from "@/content/sections";
-import { Fields } from "../admin/doc-editor";
+import { FooterMenu, MainMenu, StripText, SubscribeText } from "../admin/boards";
 import { Amount, Choices, field, Group, Icon, IconButton, LinkBox, Named, PhotoBox, Sortable, TextBox, Toggle, uiButton } from "./kit";
 import { moved, newButton, newItem, setIn, shared, type Chosen, type Draft } from "./state";
 
@@ -385,26 +384,23 @@ export function SectionPanel({ section, chosen, links, change, tab, onTab }: { s
 }
 
 /** The menu, contact section and footer appear on every page, so they get their own panel. */
-export function SharedPanel({ id, draft, onChange }: { id: string; draft: Draft; onChange: (change: Partial<Draft>, tag: string) => void }) {
-  const menus = shapes.menus as Record<string, Json>;
-  const contact = shapes.contact as Record<string, Json>;
-  const pick = (names: string[]) => Object.fromEntries(names.map((name) => [name, contact[name]]));
+export function SharedPanel({ id, draft, links, canEdit, onChange }: { id: string; draft: Draft; links: Link[]; canEdit: boolean; onChange: (change: Partial<Draft>, tag: string) => void }) {
+  const menus = { value: draft.menus, links, disabled: !canEdit, onChange: (part: Partial<Draft["menus"]>) => onChange({ menus: { ...draft.menus, ...part } }, "") };
+  const contact = { value: draft.contact, disabled: !canEdit, onChange: (part: Partial<Draft["contact"]>) => onChange({ contact: { ...draft.contact, ...part } }, "") };
   return (
-    <div className="@container grid grid-cols-1 gap-4 border-t border-black/8 px-4 py-4">
-      <p className="text-slate">This is the same on every page. Changes go live when you publish. The logo and its colors follow Rotary’s rules and can’t be changed.</p>
-      <div className="grid gap-5">
-        {id === "strip" ? (
-          <Fields
-            shape={pick(["stripTitle", "stripText", "stripLinks", "subscribeTitle", "subscribeText"])}
-            value={draft.contact as unknown as Json}
-            onChange={(contact) => onChange({ contact: contact as unknown as Draft["contact"] }, "contact")}
-          />
-        ) : (
-          <Fields shape={id === "header" ? { main: menus.main } : { footer: menus.footer }} value={draft.menus as unknown as Json} onChange={(menus) => onChange({ menus: menus as unknown as Draft["menus"] }, "menus")} />
-        )}
-      </div>
+    <div className="@container border-t border-black/8 pt-4">
+      <p className="px-4 pb-3 text-slate">This is the same on every page. Changes go live when you publish. The logo and its colors follow Rotary’s rules and can’t be changed.</p>
+      {id === "header" && <MainMenu {...menus} />}
+      {id === "strip" && (
+        <>
+          <StripText {...contact} links={links} />
+          <h3 className="border-t border-hairline px-5 pt-4 pb-2 font-semibold">Email updates</h3>
+          <SubscribeText {...contact} />
+        </>
+      )}
+      {id !== "header" && id !== "strip" && <FooterMenu {...menus} />}
       {id !== "strip" && (
-        <a href="/admin/content/settings" target="_blank" rel="noreferrer" className={`${uiButton()} justify-self-start`}>
+        <a href="/admin/content/settings" target="_blank" rel="noreferrer" className={`${uiButton()} mx-4`}>
           Edit name, email and social links
         </a>
       )}
